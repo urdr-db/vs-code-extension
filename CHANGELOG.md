@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- XSD schemas whose imports name each other in a cycle, such as the TEI
+  Consortium's `tei_all.xsd`, load again instead of failing with
+  "includes and imports nested more than 64 documents deep" (SCHM0001):
+  the engine is now Urðr at 35875aa.
 - **XSLT suggestions**: `xsl:` elements, attributes and values from the
   XSLT 3.0 schema (which now ships with the extension), and inside
   templates the elements of what the stylesheet writes: TEI and HTML

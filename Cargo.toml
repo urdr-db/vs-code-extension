@@ -14,16 +14,16 @@ publish = false
 # (decision: git dependency pinned to a tag). Until the next tag ships the
 # changes the extension needs, a commit on main. Move every line together.
 [workspace.dependencies]
-urdr-validate-wasm = { git = "https://github.com/silencesys/dh--urdr", rev = "470b34d0bac44cdb568a087851c232ca502c20ce" }
-urdr-xdm = { git = "https://github.com/silencesys/dh--urdr", rev = "470b34d0bac44cdb568a087851c232ca502c20ce" }
-urdr-xml-parse = { git = "https://github.com/silencesys/dh--urdr", rev = "470b34d0bac44cdb568a087851c232ca502c20ce" }
-urdr-xml-serialize = { git = "https://github.com/silencesys/dh--urdr", rev = "470b34d0bac44cdb568a087851c232ca502c20ce" }
-urdr-xml-validate = { git = "https://github.com/silencesys/dh--urdr", rev = "470b34d0bac44cdb568a087851c232ca502c20ce" }
-urdr-xq-analyze = { git = "https://github.com/silencesys/dh--urdr", rev = "470b34d0bac44cdb568a087851c232ca502c20ce" }
-urdr-xq-exec = { git = "https://github.com/silencesys/dh--urdr", rev = "470b34d0bac44cdb568a087851c232ca502c20ce" }
-urdr-xq-functions = { git = "https://github.com/silencesys/dh--urdr", rev = "470b34d0bac44cdb568a087851c232ca502c20ce" }
-urdr-xq-syntax = { git = "https://github.com/silencesys/dh--urdr", rev = "470b34d0bac44cdb568a087851c232ca502c20ce" }
-urdr-xslt = { git = "https://github.com/silencesys/dh--urdr", rev = "470b34d0bac44cdb568a087851c232ca502c20ce" }
+urdr-validate-wasm = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
+urdr-xdm = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
+urdr-xml-parse = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
+urdr-xml-serialize = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
+urdr-xml-validate = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
+urdr-xq-analyze = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
+urdr-xq-exec = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
+urdr-xq-functions = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
+urdr-xq-syntax = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
+urdr-xslt = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
 serde_json = "1"
 # Must match the version urdr-validate-wasm pins, and the wasm-bindgen-cli
 # the build uses.
