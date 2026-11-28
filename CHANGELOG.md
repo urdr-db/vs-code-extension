@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - XSD schemas whose imports name each other in a cycle, such as the TEI
   Consortium's `tei_all.xsd`, load again instead of failing with
