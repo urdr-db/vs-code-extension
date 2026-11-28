@@ -51,12 +51,12 @@ export const KEYWORDS = [...new Set([
 ])];
 
 /** Prefixes of Urðr's own functions, which do their work in the database. */
-const URDR_PREFIXES = new Set(["ft", "validate", "xpath", "urdr", "file"]);
+export const URDR_PREFIXES = new Set(["ft", "validate", "xpath", "urdr", "file"]);
 
 /** Escapes snippet syntax: dollar, closing brace and backslash. */
-const escapeSnippet = (s: string) => s.replace(/[$}\\]/g, (c) => "\\" + c);
+export const escapeSnippet = (s: string) => s.replace(/[$}\\]/g, (c) => "\\" + c);
 
-function arityText(arities: number[], variadicFrom: number | null): string {
+export function arityText(arities: number[], variadicFrom: number | null): string {
   const counts = arities.map(String);
   if (variadicFrom !== null) counts.push(`${variadicFrom} or more`);
   if (!counts.length) return "no arguments";
@@ -67,7 +67,7 @@ function arityText(arities: number[], variadicFrom: number | null): string {
 
 /** `name()` with the cursor after it when it takes no arguments, else
  * between the parentheses. */
-function call(name: string, takesNone: boolean): string {
+export function call(name: string, takesNone: boolean): string {
   return takesNone ? `${escapeSnippet(name)}()` : `${escapeSnippet(name)}($0)`;
 }
 

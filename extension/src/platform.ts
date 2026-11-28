@@ -37,6 +37,9 @@ export interface Platform {
   spawn: Spawn;
   /** The TEI stylesheets folder, as a URI ending in `/`. */
   teiStylesheets(): string;
+  /** The folder of schemas that ship with the extension (the XSLT
+   * schema), as a URI ending in `/`. */
+  schemas(): string;
 }
 
 /** A hex SHA-256 of `text`, for naming kept files. */

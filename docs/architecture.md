@@ -97,6 +97,15 @@ functions come from the engine's own table (the core's
 scope from the same reading as code navigation (`xquery-symbols.ts`),
 with the modules it imports.
 
+In XSLT stylesheets (`extension/src/xsl-complete.ts`), the outline is
+the XSLT 3.0 schema's (`extension/schemas/xslt30.rnc`, read once), with
+the literal result elements the stylesheet itself uses merged in where a
+sequence constructor may stand; no output schema is guessed. In the
+attributes that hold XPath and in attribute value templates, the
+functions, variables, templates and modes come from the same reading as
+code navigation (`xsl-symbols.ts`), with the modules it includes or
+imports.
+
 Quick fixes (`extension/src/fixes.ts`) come from the same outline, at
 the element or attribute the problem is placed on: its required
 attributes against those in the tag, the children its parent allows,

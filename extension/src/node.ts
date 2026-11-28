@@ -47,6 +47,7 @@ export function threads(file: string): Spawn {
 export function nodePlatform(out: string): Platform {
   let cacheDir: string | undefined;
   const tei = pathToFileURL(join(out, "..", "tei-stylesheets")).href + "/";
+  const schemas = pathToFileURL(join(out, "..", "schemas")).href + "/";
   return {
     async init(options) {
       cacheDir = typeof options["cacheDir"] === "string" ? options["cacheDir"] : undefined;
@@ -57,5 +58,6 @@ export function nodePlatform(out: string): Platform {
     store: (area) => dirStore(() => (cacheDir ? (area === "schemas" ? cacheDir : join(dirname(cacheDir), area)) : undefined)),
     spawn: threads(join(out, "transformer.js")),
     teiStylesheets: () => tei,
+    schemas: () => schemas,
   };
 }

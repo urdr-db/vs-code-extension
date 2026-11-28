@@ -33,6 +33,11 @@
       { "scopeName": "xpath-attributes.injection.urdr", "path": "./syntaxes/xpath-attributes.injection.json", "injectTo": ["text.xml", "text.xml.xsl"] },
       { "scopeName": "xpath-avt.injection.urdr", "path": "./syntaxes/xpath-avt.injection.json", "injectTo": ["text.xml.xsl"] }
     ],
+    "configurationDefaults": {
+      "[xsl]": {
+        "editor.quickSuggestions": { "other": "on", "comments": "off", "strings": "on" }
+      }
+    },
     "configuration": {
       "title": "Urðr-XML",
       "properties": {

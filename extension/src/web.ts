@@ -55,5 +55,6 @@ export function webPlatform(connection: Connection): Platform {
       };
     },
     teiStylesheets: () => `${base}tei-stylesheets/`,
+    schemas: () => `${base}schemas/`,
   };
 }

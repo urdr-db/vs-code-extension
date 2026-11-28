@@ -80,6 +80,18 @@ Tags close as you type: `>` at the end of a start tag adds its end tag
 after the cursor, and `</` adds the name of the element still open.
 Turn off `urdr.autoCloseTags` if another XML extension does this too.
 
+In XSLT stylesheets, the `xsl:` elements, attributes and values come
+from the XSLT 3.0 schema that ships with the extension, and inside
+templates the literal result elements (such as HTML's or TEI's) the
+stylesheet already uses. In `select`, `test`, `match` and the other
+attributes that hold XPath, and in the `{…}` of attribute value
+templates, the functions (XPath's and XSLT's, and the stylesheet's own
+`xsl:function`s) and, after `$`, the variables and parameters in scope
+are suggested, also those of included and imported modules.
+`xsl:call-template name="…"` suggests the named templates, and `mode="…"`
+the modes. Suggestions inside attribute values open as you type in
+`.xsl` files.
+
 In XQuery files, the engine's built-in functions (with `map:`, `array:`
 and the other prefixes), keywords, the functions and global variables of
 the module and the library modules it imports, and the variables in

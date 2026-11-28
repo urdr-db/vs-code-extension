@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **XSLT suggestions**: `xsl:` elements, attributes and values from the
+  XSLT 3.0 schema (which now ships with the extension), and inside
+  templates the literal result elements the stylesheet already uses. In
+  `select`, `test`, `match` and the other XPath attributes, and in
+  attribute value templates: XPath's and XSLT's functions, the
+  stylesheet's own functions, and the variables and parameters in scope,
+  also from included and imported modules. Named templates after
+  `call-template name="`, and modes after `mode="`. In `.xsl` files,
+  suggestions inside attribute values open as you type.
+- A suggestion inside an attribute value that holds the other quote
+  (`select="'en`) no longer stops suggestions there.
+
 ## 0.7.1
 
 - A stylesheet that includes or imports many modules, such as the TEI

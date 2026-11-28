@@ -20,10 +20,11 @@ import {
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { builtins, check, outline, validate, type Kind } from "./core.ts";
 import { suggestQuery } from "./xquery-complete.ts";
+import { suggestXslt } from "./xsl-complete.ts";
 import { prefetchModules } from "./prefetch.ts";
 import { readDocs } from "./docs.ts";
 import { schemaHints } from "./hints.ts";
-import { hover, Index, mayHold, selectionContent, suggest } from "./suggest.ts";
+import { hover, Index, mayHold, selectionContent, suggest, type Outline } from "./suggest.ts";
 import { elements, tagNames } from "./elements.ts";
 import { format } from "./format.ts";
 import { fixesAt } from "./fixes.ts";
@@ -55,7 +56,7 @@ export function serve(connection: Connection, platform: Platform): void {
     return {
       capabilities: {
         textDocumentSync: TextDocumentSyncKind.Incremental,
-        completionProvider: { triggerCharacters: ["<", "/", " ", '"', "'", ":", "$"] },
+        completionProvider: { triggerCharacters: ["<", "/", " ", '"', "'", ":", "$", "{"] },
         hoverProvider: true,
         renameProvider: { prepareProvider: true },
         definitionProvider: true,
@@ -266,6 +267,7 @@ export function serve(connection: Connection, platform: Platform): void {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) return [];
     if (kindOf(doc) === "xquery") return queryCompletion(doc, params.position, params.context?.triggerKind === 1);
+    if (kindOf(doc) === "xslt") return stylesheetCompletion(doc, params.position);
     if (kindOf(doc) !== "xml") return [];
     const text = doc.getText();
     const offset = doc.offsetAt(params.position);
@@ -308,6 +310,56 @@ export function serve(connection: Connection, platform: Platform): void {
       textEdit: { range: { start: doc.positionAt(s.start), end: position }, newText: s.insert },
       command: s.retrigger ? { title: "Suggest", command: "editor.action.triggerSuggest" } : undefined,
     }));
+  }
+
+  // The XSLT schema that ships with the extension, read once, for the
+  // xsl: names stylesheets suggest.
+  let xsltSchema: Promise<Outline | undefined> | undefined;
+  function xsltOutline(): Promise<Outline | undefined> {
+    xsltSchema ??= outline([{ language: "rnc", uri: new URL("xslt30.rnc", platform.schemas()).href }], reader())
+      .then(({ answer }) => answer.outline ?? undefined)
+      .catch(() => undefined);
+    // A miss (the file not readable yet) is tried again next time.
+    void xsltSchema.then((o) => {
+      if (!o) xsltSchema = undefined;
+    });
+    return xsltSchema;
+  }
+
+  /** In a stylesheet: xsl: names, the literal result elements it uses,
+   * and in XPath the functions, variables, templates and modes. */
+  async function stylesheetCompletion(doc: TextDocument, position: { line: number; character: number }): Promise<CompletionItem[]> {
+    const modules = await modulesOf(doc, false).catch(() => undefined);
+    if (!modules) return [];
+    const offset = doc.offsetAt(position);
+    const schema = await xsltOutline();
+    return suggestXslt(modules, offset, schema, builtins()).map((x, i) => {
+      if (x.kind === "query") {
+        const s = x.suggestion;
+        return {
+          label: s.label,
+          kind: QUERY_KINDS[s.kind],
+          detail: s.detail,
+          documentation: s.documentation,
+          sortText: `${s.rank}${s.label}`,
+          insertTextFormat: InsertTextFormat.Snippet,
+          textEdit: { range: { start: doc.positionAt(s.start), end: position }, newText: s.insert },
+          command: s.retrigger ? { title: "Suggest", command: "editor.action.triggerSuggest" } : undefined,
+        };
+      }
+      const s = x.suggestion;
+      const xsl = s.name?.[0] === XSLT_NS;
+      return {
+        label: s.label,
+        kind: KINDS[s.kind],
+        detail: s.detail ?? (s.kind === "element" && !xsl ? "used in this stylesheet" : undefined),
+        // XSLT's own names first, then the stylesheet's literal ones.
+        sortText: `${s.required ? "0" : xsl || s.kind !== "element" ? "1" : "2"}${String(i).padStart(5, "0")}`,
+        insertTextFormat: InsertTextFormat.Snippet,
+        textEdit: { range: { start: doc.positionAt(s.start), end: position }, newText: s.insert },
+        command: s.retrigger ? { title: "Suggest values", command: "editor.action.triggerSuggest" } : undefined,
+      };
+    });
   }
 
   /** After `#` in an attribute value, the document's ids. */
