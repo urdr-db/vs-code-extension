@@ -94,7 +94,9 @@ export function contextAt(text: string, offset: number): Context {
         if (lt + 1 + name.length >= offset) return { open, place: { kind: "element", partial: name, start: lt + 1 } };
         const e = element(name, text.slice(lt, text.indexOf(">", offset) < 0 ? undefined : text.indexOf(">", offset)), scope());
         if (quote) {
-          const m = /([^\s=]+)\s*=\s*["']([^"']*)$/.exec(tag)!;
+          // The value is open in the quote it began with; it may hold the
+          // other one (select="'en'").
+          const m = new RegExp(`([^\\s=]+)\\s*=\\s*${quote}([^${quote}]*)$`).exec(tag)!;
           return { open, place: { kind: "value", element: e, attribute: m[1]!, partial: m[2]!, start: offset - m[2]!.length } };
         }
         const partial = /[^\s"'=]*$/.exec(tag)![0];

@@ -20,10 +20,11 @@ import {
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { builtins, check, outline, validate, type Kind } from "./core.ts";
 import { suggestQuery } from "./xquery-complete.ts";
+import { suggestXslt } from "./xsl-complete.ts";
 import { prefetchModules } from "./prefetch.ts";
-import { readDocs } from "./docs.ts";
+import { readDocs, type Docs } from "./docs.ts";
 import { schemaHints } from "./hints.ts";
-import { hover, Index, mayHold, selectionContent, suggest } from "./suggest.ts";
+import { hover, Index, mayHold, selectionContent, suggest, type Outline } from "./suggest.ts";
 import { elements, tagNames } from "./elements.ts";
 import { format } from "./format.ts";
 import { fixesAt } from "./fixes.ts";
@@ -39,6 +40,7 @@ import { byteToIndex, indexToPosition, lineColumnToIndex, wordEnd } from "./posi
 import { explain, makeReader, type Settings } from "./reader.ts";
 import { Transformer, type TransformParams } from "./transforms.ts";
 import { ODD_RNG, OddCompiler, oddReader, rewriteOddModels } from "./odd.ts";
+import { normalizeOutline, outputSchemas, type OutputSchema } from "./output-schemas.ts";
 import type { Platform } from "./platform.ts";
 
 /** Serves the client on `connection`. */
@@ -46,16 +48,20 @@ export function serve(connection: Connection, platform: Platform): void {
   const documents = new TextDocuments(TextDocument);
 
   let settings: Settings = { validation: true, fetchRemote: true, delay: 400, transformTimeout: 60, oddSource: "" };
+  /** The workspace folders, as URIs ending in `/`. */
+  let folders: string[] = [];
   const reader = () => makeReader(settings, (uri) => documents.get(uri)?.getText(), platform);
 
   connection.onInitialize(async (params) => {
     const options = (params.initializationOptions ?? {}) as Partial<Settings>;
     settings = { ...settings, ...options };
+    folders = (params.workspaceFolders ?? []).map((f) => (f.uri.endsWith("/") ? f.uri : `${f.uri}/`));
+    if (!folders.length && params.rootUri) folders = [params.rootUri.endsWith("/") ? params.rootUri : `${params.rootUri}/`];
     await platform.init(options);
     return {
       capabilities: {
         textDocumentSync: TextDocumentSyncKind.Incremental,
-        completionProvider: { triggerCharacters: ["<", "/", " ", '"', "'", ":", "$"] },
+        completionProvider: { triggerCharacters: ["<", "/", " ", '"', "'", ":", "$", "{"] },
         hoverProvider: true,
         renameProvider: { prepareProvider: true },
         definitionProvider: true,
@@ -80,6 +86,7 @@ export function serve(connection: Connection, platform: Platform): void {
         delay: (u["checkDelay"] as number | undefined) ?? settings.delay,
         transformTimeout: (u["transform"] as { timeout?: number } | undefined)?.timeout ?? settings.transformTimeout,
         oddSource: (u["odd"] as { source?: string } | undefined)?.source ?? settings.oddSource,
+        outputSchemas: (u["xslt"] as { outputSchemas?: Record<string, string> } | undefined)?.outputSchemas ?? settings.outputSchemas,
       };
     }
     documents.all().forEach((d) => schedule(d, 0));
@@ -266,6 +273,7 @@ export function serve(connection: Connection, platform: Platform): void {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) return [];
     if (kindOf(doc) === "xquery") return queryCompletion(doc, params.position, params.context?.triggerKind === 1);
+    if (kindOf(doc) === "xslt") return stylesheetCompletion(doc, params.position);
     if (kindOf(doc) !== "xml") return [];
     const text = doc.getText();
     const offset = doc.offsetAt(params.position);
@@ -308,6 +316,97 @@ export function serve(connection: Connection, platform: Platform): void {
       textEdit: { range: { start: doc.positionAt(s.start), end: position }, newText: s.insert },
       command: s.retrigger ? { title: "Suggest", command: "editor.action.triggerSuggest" } : undefined,
     }));
+  }
+
+  // The XSLT schema that ships with the extension, read once, for the
+  // xsl: names stylesheets suggest.
+  let xsltSchema: Promise<Outline | undefined> | undefined;
+  function xsltOutline(): Promise<Outline | undefined> {
+    xsltSchema ??= outline([{ language: "rnc", uri: new URL("xslt30.rnc", platform.schemas()).href }], reader())
+      .then(({ answer }) => answer.outline ?? undefined)
+      .catch(() => undefined);
+    // A miss (the file not readable yet) is tried again next time.
+    void xsltSchema.then((o) => {
+      if (!o) xsltSchema = undefined;
+    });
+    return xsltSchema;
+  }
+
+  /** The setting's output schemas, with each path made an address: as
+   * it is when it has a scheme, else from the disk's root, else from the
+   * workspace folder that holds `uri`. */
+  function outputMapping(uri: string): Record<string, string> {
+    const folder = folders.find((f) => uri.startsWith(f)) ?? folders[0] ?? new URL(".", uri).href;
+    const out: Record<string, string> = {};
+    for (const [ns, where] of Object.entries(settings.outputSchemas ?? {})) {
+      if (typeof where !== "string" || !where.trim()) continue;
+      const w = where.trim().replace(/\\/g, "/");
+      if (/^[a-z][\w+.-]+:/i.test(w)) out[ns] = w;
+      else if (/^([a-z]:)?\//i.test(w)) out[ns] = new URL(w.startsWith("/") ? `file://${w}` : `file:///${w}`).href;
+      else out[ns] = new URL(w, folder).href;
+    }
+    return out;
+  }
+
+  // The output schemas read, by what was read: kept for the session, a
+  // miss tried again next time.
+  const outputs = new Map<string, Promise<{ outline: Outline; docs: Docs } | undefined>>();
+  function outputOutline(s: OutputSchema): Promise<{ outline: Outline; docs: Docs } | undefined> {
+    const key = JSON.stringify(s);
+    let p = outputs.get(key);
+    if (!p) {
+      p = outline([s.hint], oddReader(reader(), odds_))
+        .then(({ answer, files }) => (answer.outline ? { outline: normalizeOutline(answer.outline, s.namespace === "" ? "http://www.w3.org/1999/xhtml" : undefined, s.as), docs: readDocs(Object.values(files)) } : undefined))
+        .catch(() => undefined);
+      void p.then((o) => {
+        if (!o) outputs.delete(key);
+      });
+      outputs.set(key, p);
+    }
+    return p;
+  }
+
+  /** In a stylesheet: xsl: names, the literal result elements of its
+   * output schemas and those it uses, and in XPath the functions,
+   * variables, templates and modes. */
+  async function stylesheetCompletion(doc: TextDocument, position: { line: number; character: number }): Promise<CompletionItem[]> {
+    const modules = await modulesOf(doc, false).catch(() => undefined);
+    if (!modules) return [];
+    const offset = doc.offsetAt(position);
+    const schema = await xsltOutline();
+    const wanted = outputSchemas(doc.getText(), outputMapping(doc.uri), (file) => new URL(file, platform.schemas()).href);
+    const read = (await Promise.all(wanted.map(outputOutline))).filter((o) => o !== undefined);
+    const docs = read.length ? { elements: new Map(read.flatMap((o) => [...o.docs.elements])), attributes: new Map(read.flatMap((o) => [...o.docs.attributes])) } : undefined;
+    const used = new Set(documentOutline(doc.getText()).elements.map((e) => `${e.name[0]}\u0000${e.name[1]}`));
+    return suggestXslt(modules, offset, schema, builtins(), read.map((o) => o.outline), docs).map((x, i) => {
+      if (x.kind === "query") {
+        const s = x.suggestion;
+        return {
+          label: s.label,
+          kind: QUERY_KINDS[s.kind],
+          detail: s.detail,
+          documentation: s.documentation,
+          sortText: `${s.rank}${s.label}`,
+          insertTextFormat: InsertTextFormat.Snippet,
+          textEdit: { range: { start: doc.positionAt(s.start), end: position }, newText: s.insert },
+          command: s.retrigger ? { title: "Suggest", command: "editor.action.triggerSuggest" } : undefined,
+        };
+      }
+      const s = x.suggestion;
+      const xsl = s.name?.[0] === XSLT_NS;
+      const isUsed = s.kind === "element" && !xsl && s.name !== undefined && used.has(`${s.name[0]}\u0000${s.name[1]}`);
+      return {
+        label: s.label,
+        kind: KINDS[s.kind],
+        detail: isUsed ? `${s.detail ? `${s.detail}; ` : ""}used in this stylesheet` : s.detail,
+        // XSLT's own names first, then the literal ones the stylesheet
+        // uses, then the rest of the output schemas'.
+        sortText: `${s.required ? "0" : xsl || s.kind !== "element" ? "1" : isUsed ? "2" : "3"}${String(i).padStart(5, "0")}`,
+        insertTextFormat: InsertTextFormat.Snippet,
+        textEdit: { range: { start: doc.positionAt(s.start), end: position }, newText: s.insert },
+        command: s.retrigger ? { title: "Suggest values", command: "editor.action.triggerSuggest" } : undefined,
+      };
+    });
   }
 
   /** After `#` in an attribute value, the document's ids. */

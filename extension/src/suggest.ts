@@ -72,6 +72,9 @@ export function written(n: Name, scope: Map<string, string> | undefined): string
   if (n[0] === XML_NS) return `xml:${n[1]}`;
   if (!scope || (scope.get("") ?? "") === n[0]) return n[1];
   for (const [p, u] of scope) if (p && u === n[0]) return `${p}:${n[1]}`;
+  // XSLT's elements are written xsl: by custom, also where nothing binds
+  // the prefix yet (the root of a new stylesheet).
+  if (n[0] === "http://www.w3.org/1999/XSL/Transform") return `xsl:${n[1]}`;
   return n[1];
 }
 

@@ -33,6 +33,11 @@
       { "scopeName": "xpath-attributes.injection.urdr", "path": "./syntaxes/xpath-attributes.injection.json", "injectTo": ["text.xml", "text.xml.xsl"] },
       { "scopeName": "xpath-avt.injection.urdr", "path": "./syntaxes/xpath-avt.injection.json", "injectTo": ["text.xml.xsl"] }
     ],
+    "configurationDefaults": {
+      "[xsl]": {
+        "editor.quickSuggestions": { "other": "on", "comments": "off", "strings": "on" }
+      }
+    },
     "configuration": {
       "title": "Urðr-XML",
       "properties": {
@@ -85,6 +90,12 @@
           "type": "string",
           "default": "",
           "markdownDescription": "The TEI source that ODD files compile against (`p5subset.xml`), as a path or URL. Empty uses the one that ships with the extension (TEI P5 4.12.0)."
+        },
+        "urdr.xslt.outputSchemas": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "default": {},
+          "markdownDescription": "Schemas for the elements stylesheets write, by namespace (`\"\"` for no namespace), as a path (from the workspace folder) or URL of a RELAX NG (`.rng`, `.rnc`), XSD or TEI ODD (`.odd`) file. Stylesheets that write TEI or HTML get the TEI (`tei_all`) and HTML schemas that ship with the extension unless a namespace is mapped here."
         },
         "urdr.autoCloseTags": {
           "type": "boolean",

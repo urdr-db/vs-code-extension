@@ -11,6 +11,9 @@ export interface Settings {
   transformTimeout: number;
   /** The TEI source ODDs compile against; empty for the one that ships. */
   oddSource: string;
+  /** Output schemas for stylesheets, by namespace, as written in the
+   * setting (paths or addresses). */
+  outputSchemas?: Record<string, string>;
 }
 
 const memory = new Map<string, Promise<string | undefined>>();

@@ -54,6 +54,10 @@ test("context: open elements and what is being typed, in broken text", () => {
   const [t2, j] = at(`<a><b k="x|`);
   const v = contextAt(t2, j).place;
   assert.ok(v.kind === "value" && v.attribute === "k" && v.partial === "x");
+  // A value may hold the other quote.
+  const [t3, k] = at(`<a s="'x|`);
+  const w = contextAt(t3, k).place;
+  assert.ok(w.kind === "value" && w.attribute === "s" && w.partial === "'x");
 });
 
 test("suggests the children the schema allows, with required attributes", async () => {
