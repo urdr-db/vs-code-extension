@@ -4,7 +4,10 @@
 
 - **XSLT suggestions**: `xsl:` elements, attributes and values from the
   XSLT 3.0 schema (which now ships with the extension), and inside
-  templates the literal result elements the stylesheet already uses. In
+  templates the elements of what the stylesheet writes: TEI and HTML
+  schemas ship with the extension and are picked by the namespaces the
+  stylesheet writes in; `urdr.xslt.outputSchemas` maps any other
+  namespace to a schema of your own. In
   `select`, `test`, `match` and the other XPath attributes, and in
   attribute value templates: XPath's and XSLT's functions, the
   stylesheet's own functions, and the variables and parameters in scope,

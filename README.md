@@ -81,9 +81,17 @@ after the cursor, and `</` adds the name of the element still open.
 Turn off `urdr.autoCloseTags` if another XML extension does this too.
 
 In XSLT stylesheets, the `xsl:` elements, attributes and values come
-from the XSLT 3.0 schema that ships with the extension, and inside
-templates the literal result elements (such as HTML's or TEI's) the
-stylesheet already uses. In `select`, `test`, `match` and the other
+from the XSLT 3.0 schema that ships with the extension. Inside
+templates come the elements of what the stylesheet writes, from a schema
+picked by the namespaces it writes in: TEI (`tei_all`) and HTML ship
+with the extension, and HTML in no namespace counts when the stylesheet
+has `<xsl:output method="html"/>` or uses HTML's names. Inside a
+`<p>` you get what the schema allows in a `<p>`, plus the instructions;
+the schema cannot know where a template's output lands in the final
+document. Map another namespace to a schema of your own (RELAX NG, XSD
+or an ODD) in `urdr.xslt.outputSchemas`, for example
+`{ "http://www.tei-c.org/ns/1.0": "odd/project.odd" }`. The literal
+result elements the stylesheet already uses come first. In `select`, `test`, `match` and the other
 attributes that hold XPath, and in the `{…}` of attribute value
 templates, the functions (XPath's and XSLT's, and the stylesheet's own
 `xsl:function`s) and, after `$`, the variables and parameters in scope

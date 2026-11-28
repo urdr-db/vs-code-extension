@@ -1,15 +1,17 @@
 // What an XSLT stylesheet suggests: the `xsl:` elements, attributes and
 // values of the XSLT 3.0 schema that ships with the extension
-// (schemas/xslt30.rnc), the literal result elements and attributes the
-// stylesheet already uses (decision: no output schema), and inside the
+// (schemas/xslt30.rnc), the literal result elements and attributes of
+// the output schemas (output-schemas.ts) and those the stylesheet
+// already uses, and inside the
 // attributes that hold XPath (and the `{…}` of attribute value
 // templates) the functions, and the variables and parameters in scope.
 // Where a template or a mode is named, the stylesheet's templates and
 // modes, also from the modules it includes or imports.
 import type { Loaded } from "./code-nav.ts";
 import { attributeName, contextAt } from "./context.ts";
+import type { Docs } from "./docs.ts";
 import { documentOutline } from "./document-outline.ts";
-import { Index, suggest, type Name, type Outline, type OutlineElement, type Suggestion } from "./suggest.ts";
+import { Index, suggest, type Name, type Outline, type OutlineAttribute, type OutlineElement, type Suggestion } from "./suggest.ts";
 import { arityText, call, escapeSnippet, inCommentOrString, URDR_PREFIXES, type Builtin, type QuerySuggestion } from "./xquery-complete.ts";
 import { XPATH } from "./xsl-symbols.ts";
 
@@ -41,32 +43,60 @@ export const XSLT_FUNCTIONS: ReadonlyArray<[string, number[]]> = [
   ["unparsed-entity-uri", [1, 2]],
 ];
 
+/** The xsl: attributes a literal result element may have. */
+const LITERAL_ATTRIBUTES = ["default-collation", "default-mode", "default-validation", "exclude-result-prefixes", "expand-text", "extension-element-prefixes", "inherit-namespaces", "type", "use-attribute-sets", "use-when", "validation", "version", "xpath-default-namespace"].map(
+  (local): OutlineAttribute => ({ name: [XSLT_NS, local], required: false, values: local === "expand-text" || local === "inherit-namespaces" ? ["no", "yes"] : local === "validation" ? ["lax", "preserve", "strict", "strip"] : [] }),
+);
+
+const NO_DOCS: Docs = { elements: new Map(), attributes: new Map() };
+
 const key = (n: Name) => `${n[0]}\u0000${n[1]}`;
 
-/** The XSLT schema's outline with the stylesheet's own literal result
- * elements merged in: they may stand wherever a sequence constructor
- * does, and hold the instructions a template holds. The schema's shadow
- * attributes (`_select`) are left out: they are rarely meant. */
-export function stylesheetIndex(schema: Outline, text: string, offset?: number): Index {
+/** The XSLT schema's outline with what the stylesheet writes merged in:
+ * the elements of the output schemas (`outputs`, picked by the
+ * namespaces it writes in) and the literal result elements it already
+ * uses. They may stand wherever a sequence constructor does, and hold
+ * the instructions a template holds. The schema's shadow attributes
+ * (`_select`) are left out: they are rarely meant. */
+export function stylesheetIndex(schema: Outline, text: string, offset?: number, outputs: Outline[] = [], docs: Docs = NO_DOCS): Index {
   const own = documentOutline(text, offset).elements.filter((e) => e.name[0] !== XSLT_NS);
-  const literal = own.map((e) => e.name);
+  const ownByName = new Map(own.map((e) => [key(e.name), e] as const));
+  const output = outputs.flatMap((o) => o.elements);
+  // The names to offer where a literal result element may go: those the
+  // stylesheet uses first, then the rest of the output schemas'.
+  const literal = new Map<string, Name>();
+  for (const e of own) literal.set(key(e.name), e.name);
+  for (const e of output) literal.set(key(e.name), e.name);
+  const literals = [...literal.values()];
   const template = schema.elements.find((e) => e.name[0] === XSLT_NS && e.name[1] === "template");
   const instructions = (template?.children ?? []).filter((c) => c[0] === XSLT_NS);
   const elements: OutlineElement[] = schema.elements.map((e) => ({
     ...e,
     attributes: e.attributes.filter((a) => !a.name[1].startsWith("_")),
-    // A sequence constructor allows literal result elements: those the
-    // stylesheet already uses are the ones to offer.
-    children: e.anyChildren && e.children.some((c) => c[0] === XSLT_NS) ? [...e.children, ...literal] : e.children,
+    children: e.anyChildren && e.children.some((c) => c[0] === XSLT_NS) ? [...e.children, ...literals] : e.children,
   }));
   const known = new Set(elements.map((e) => key(e.name)));
+  // An output schema's element: what the schema allows in it, what the
+  // stylesheet already put in it, and the instructions.
+  for (const e of output) {
+    if (known.has(key(e.name))) continue;
+    known.add(key(e.name));
+    const seen = ownByName.get(key(e.name));
+    const children = new Map<string, Name>();
+    for (const c of [...e.children, ...(seen?.children ?? []).filter((c) => c[0] !== e.name[0]), ...instructions]) children.set(key(c), c);
+    const attributes = new Map(e.attributes.map((a) => [key(a.name), a] as const));
+    for (const a of [...(seen?.attributes ?? []), ...LITERAL_ATTRIBUTES]) if (!attributes.has(key(a.name))) attributes.set(key(a.name), a);
+    elements.push({ ...e, top: false, children: [...children.values()], text: true, attributes: [...attributes.values()] });
+  }
   for (const e of own) {
     if (known.has(key(e.name))) continue;
     const children = new Map<string, Name>();
-    for (const c of [...instructions, ...(e.children === literal ? [] : e.children), ...literal]) children.set(key(c), c);
-    elements.push({ ...e, top: false, children: [...children.values()], text: true });
+    for (const c of [...instructions, ...e.children, ...literals]) children.set(key(c), c);
+    const attributes = new Map(e.attributes.map((a) => [key(a.name), a] as const));
+    for (const a of LITERAL_ATTRIBUTES) if (!attributes.has(key(a.name))) attributes.set(key(a.name), a);
+    elements.push({ ...e, top: false, children: [...children.values()], text: true, attributes: [...attributes.values()] });
   }
-  return new Index({ elements }, { elements: new Map(), attributes: new Map() });
+  return new Index({ elements }, docs);
 }
 
 /** Where the cursor is in an expression, if it is in one: the
@@ -197,8 +227,9 @@ export type XsltSuggestion = { kind: "xml"; suggestion: Suggestion } | { kind: "
 
 /** The suggestions at `offset` of `modules[0]` (the open stylesheet; the
  * rest are what it includes or imports), with `schema` the outline of
- * the XSLT schema. */
-export function suggestXslt(modules: Loaded[], offset: number, schema: Outline | undefined, builtins: readonly Builtin[]): XsltSuggestion[] {
+ * the XSLT schema, `outputs` those of the output schemas and `docs`
+ * what they document. */
+export function suggestXslt(modules: Loaded[], offset: number, schema: Outline | undefined, builtins: readonly Builtin[], outputs: Outline[] = [], docs?: Docs): XsltSuggestion[] {
   const self = modules[0];
   if (!self) return [];
   const text = self.text;
@@ -206,6 +237,6 @@ export function suggestXslt(modules: Loaded[], offset: number, schema: Outline |
   if (expr !== undefined) return expressionSuggestions(modules, offset, expr, builtins).map((s) => ({ kind: "query", suggestion: s }));
   const named = nameListAt(text, offset);
   if (named) return nameSuggestions(modules, offset, named.kind, named.typed).map((s) => ({ kind: "query", suggestion: s }));
-  const index = schema ? stylesheetIndex(schema, text, offset) : new Index(documentOutline(text, offset), { elements: new Map(), attributes: new Map() });
+  const index = schema ? stylesheetIndex(schema, text, offset, outputs, docs) : new Index(documentOutline(text, offset), { elements: new Map(), attributes: new Map() });
   return suggest(text, offset, index).map((s) => ({ kind: "xml", suggestion: s }));
 }

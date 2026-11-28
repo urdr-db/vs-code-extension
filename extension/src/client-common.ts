@@ -14,6 +14,7 @@ export function clientOptions(extra: Record<string, unknown>): LanguageClientOpt
       delay: config.get<number>("checkDelay", 400),
       transformTimeout: config.get<number>("transform.timeout", 60),
       oddSource: config.get<string>("odd.source", ""),
+      outputSchemas: config.get<Record<string, string>>("xslt.outputSchemas", {}),
       ...extra,
     },
   };

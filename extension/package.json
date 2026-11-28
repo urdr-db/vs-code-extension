@@ -91,6 +91,12 @@
           "default": "",
           "markdownDescription": "The TEI source that ODD files compile against (`p5subset.xml`), as a path or URL. Empty uses the one that ships with the extension (TEI P5 4.12.0)."
         },
+        "urdr.xslt.outputSchemas": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "default": {},
+          "markdownDescription": "Schemas for the elements stylesheets write, by namespace (`\"\"` for no namespace), as a path (from the workspace folder) or URL of a RELAX NG (`.rng`, `.rnc`), XSD or TEI ODD (`.odd`) file. Stylesheets that write TEI or HTML get the TEI (`tei_all`) and HTML schemas that ship with the extension unless a namespace is mapped here."
+        },
         "urdr.autoCloseTags": {
           "type": "boolean",
           "default": true,
