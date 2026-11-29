@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Large documents are checked much sooner: a 5 MB TEI document against
+  `tei_all` shows its problems about 2 s after you stop typing instead
+  of 9 s. Schematron no longer works out where each checked element is
+  unless a rule reports on it, and the parts of the engine a check runs
+  in are built for speed. The engine is now Urðr at fb3a59a.
+
 ## 0.8.0
 
 - XSD schemas whose imports name each other in a cycle, such as the TEI
