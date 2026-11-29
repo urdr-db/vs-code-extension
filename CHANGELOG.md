@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.1
 
 - Large documents are checked much sooner: a 5 MB TEI document against
   `tei_all` shows its problems about 2 s after you stop typing instead
