@@ -14,16 +14,16 @@ publish = false
 # (decision: git dependency pinned to a tag). Until the next tag ships the
 # changes the extension needs, a commit on main. Move every line together.
 [workspace.dependencies]
-urdr-validate-wasm = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
-urdr-xdm = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
-urdr-xml-parse = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
-urdr-xml-serialize = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
-urdr-xml-validate = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
-urdr-xq-analyze = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
-urdr-xq-exec = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
-urdr-xq-functions = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
-urdr-xq-syntax = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
-urdr-xslt = { git = "https://github.com/silencesys/dh--urdr", rev = "35875aa3ada6f34aee3857d75489fae66ec70efa" }
+urdr-validate-wasm = { git = "https://github.com/silencesys/dh--urdr", rev = "fb3a59a172e184b916098f4d0884a24270bb15a4" }
+urdr-xdm = { git = "https://github.com/silencesys/dh--urdr", rev = "fb3a59a172e184b916098f4d0884a24270bb15a4" }
+urdr-xml-parse = { git = "https://github.com/silencesys/dh--urdr", rev = "fb3a59a172e184b916098f4d0884a24270bb15a4" }
+urdr-xml-serialize = { git = "https://github.com/silencesys/dh--urdr", rev = "fb3a59a172e184b916098f4d0884a24270bb15a4" }
+urdr-xml-validate = { git = "https://github.com/silencesys/dh--urdr", rev = "fb3a59a172e184b916098f4d0884a24270bb15a4" }
+urdr-xq-analyze = { git = "https://github.com/silencesys/dh--urdr", rev = "fb3a59a172e184b916098f4d0884a24270bb15a4" }
+urdr-xq-exec = { git = "https://github.com/silencesys/dh--urdr", rev = "fb3a59a172e184b916098f4d0884a24270bb15a4" }
+urdr-xq-functions = { git = "https://github.com/silencesys/dh--urdr", rev = "fb3a59a172e184b916098f4d0884a24270bb15a4" }
+urdr-xq-syntax = { git = "https://github.com/silencesys/dh--urdr", rev = "fb3a59a172e184b916098f4d0884a24270bb15a4" }
+urdr-xslt = { git = "https://github.com/silencesys/dh--urdr", rev = "fb3a59a172e184b916098f4d0884a24270bb15a4" }
 serde_json = "1"
 # Must match the version urdr-validate-wasm pins, and the wasm-bindgen-cli
 # the build uses.
@@ -39,7 +39,16 @@ unwrap_used = "warn"
 dbg_macro = "deny"
 
 [profile.release]
-# Small rather than fast to load: the module ships inside the extension.
+# Small to load, as the module ships inside the extension, except for the
+# crates a check spends its time in, built for speed: a 5 MB TEI check
+# against tei_all takes 1.4 s instead of 2.1 s, as in Urðr Studio.
 opt-level = "s"
 lto = true
 codegen-units = 1
+
+[profile.release.package.urdr-xml-validate]
+opt-level = 3
+[profile.release.package.urdr-xq-exec]
+opt-level = 3
+[profile.release.package.urdr-xdm]
+opt-level = 3
