@@ -142,14 +142,15 @@ Palette under **Urðr-XML**.
 | **Split Element** at the caret, into two with the same attributes (but not the same id) | `Alt+Shift+D` | `Ctrl+Option+D` |
 | **Join Elements**: joins the two elements on either side of the caret, when they have the same name and attributes | `Alt+Shift+J` | `Cmd+Option+J` |
 | **Rename Element**: renames the start and end tag together | `F2` | `F2` |
-| **Format and Indent**: see below | `Ctrl+Shift+P` | `Cmd+Shift+P` |
+| **Format and Indent**: see below | `Shift+Alt+F` | `Shift+Option+F` |
 | **Select Element**: selects the element around the selection; again, the one around that | | |
 | **Go to Matching Tag**: from a start tag to its end tag and back | | |
 
 In XML files these keys replace VS Code's own: `Ctrl+E` (Quick Open),
 `Ctrl+/` (comment lines; Oxygen's `Ctrl+Shift+,` and `Ctrl+K Ctrl+C`
-still comment) and `Ctrl+Shift+P` (the Command Palette; `F1` still opens
-it).
+still comment) and `Shift+Alt+F` (Format Document, which runs Format and
+Indent here). Oxygen formats with `Ctrl+Shift+P`, but the extension
+never takes that key: it always opens VS Code's Command Palette.
 
 `urdr.keymap` chooses whose keys these are, as Urðr Studio's keymap
 presets do:

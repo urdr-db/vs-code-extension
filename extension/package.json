@@ -108,12 +108,12 @@
           "enum": ["oxygen", "xmlspy", "vscode"],
           "enumItemLabels": ["Oxygen", "XMLSpy", "VS Code"],
           "enumDescriptions": [
-            "The keys of Oxygen XML Editor: Surround with Tags (Ctrl+E), Surround with the Last Tag (Ctrl+/), Delete Element Tags (Alt+Shift+X), Split Element (Alt+Shift+D), Join Elements (Alt+Shift+J), Format and Indent (Ctrl+Shift+P) and Toggle Comment (Ctrl+Shift+,). Oxygen's line keys are left to VS Code, which uses them for several cursors.",
+            "The keys of Oxygen XML Editor: Surround with Tags (Ctrl+E), Surround with the Last Tag (Ctrl+/), Delete Element Tags (Alt+Shift+X), Split Element (Alt+Shift+D), Join Elements (Alt+Shift+J), Format and Indent (Shift+Alt+F, VS Code's Format Document key) and Toggle Comment (Ctrl+Shift+,). Oxygen's line keys are left to VS Code, which uses them for several cursors.",
             "The keys of Altova XMLSpy: the problems list (F7 and F8, where XMLSpy checks and validates) and Transform with XSLT… (F10).",
             "VS Code's own keys: the extension adds none. The actions are still in the Command Palette."
           ],
           "default": "oxygen",
-          "markdownDescription": "Which XML editor's keys the element actions and editing commands take in XML and XSLT editors, as Urðr Studio's keymap presets do. Where a preset uses a key, it replaces VS Code's own use of it in those editors; `F1` always opens the Command Palette."
+          "markdownDescription": "Which XML editor's keys the element actions and editing commands take in XML and XSLT editors, as Urðr Studio's keymap presets do. Where a preset uses a key, it replaces VS Code's own use of it in those editors; `Ctrl+Shift+P` (`Cmd+Shift+P`) and `F1` always open the Command Palette."
         },
         "urdr.oxygenShortcuts": {
           "type": "boolean",
@@ -209,7 +209,7 @@
       { "command": "urdr.deleteElementTags", "key": "alt+shift+x", "mac": "cmd+alt+x", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
       { "command": "urdr.splitElement", "key": "alt+shift+d", "mac": "ctrl+alt+d", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
       { "command": "urdr.joinElements", "key": "alt+shift+j", "mac": "cmd+alt+j", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
-      { "command": "urdr.formatAndIndent", "key": "ctrl+shift+p", "mac": "cmd+shift+p", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
+      { "command": "urdr.formatAndIndent", "key": "shift+alt+f", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
       { "command": "editor.action.commentLine", "key": "ctrl+shift+,", "mac": "cmd+shift+,", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
       { "command": "workbench.actions.view.problems", "key": "f7", "when": "editorTextFocus && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'xmlspy'" },
       { "command": "workbench.actions.view.problems", "key": "f8", "when": "editorTextFocus && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'xmlspy'" },
