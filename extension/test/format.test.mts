@@ -63,3 +63,36 @@ test("leaves a document whose tags don't match", () => {
   assert.equal(format(`<a><b x="1"</a>`, { indent: " " }), undefined);
   assert.equal(format(`<a/>text`, { indent: " " }), undefined);
 });
+
+test("tidies tags, also inside text, and never changes the text", () => {
+  // A TEI paragraph written on one line: its text and inline markup stay
+  // on that line; only the spacing inside its tags changes.
+  const mixed = (ns: string, local: string) => ns === "http://www.tei-c.org/ns/1.0" && ["p", "abbr", "expan"].includes(local);
+  const tei = `<TEI   xmlns="http://www.tei-c.org/ns/1.0" ><text ><body>
+  <p>dsdas<abbr></abbr><choice><abbr>dsadsdasd</abbr><expan></expan></choice> <abbr  type = 'x' >ds</abbr > d</p></body></text></TEI>`;
+  const out = format(tei, { indent: "  ", mixed });
+  assert.equal(
+    out,
+    `<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <text>
+    <body>
+      <p>dsdas<abbr></abbr><choice><abbr>dsadsdasd</abbr><expan></expan></choice> <abbr type="x">ds</abbr> d</p>
+    </body>
+  </text>
+</TEI>`,
+  );
+  assert.equal(format(out!, { indent: "  ", mixed }), out);
+});
+
+test("keeps one attribute per line where a tag was written over lines, and single quotes only around a double quote", () => {
+  const out = format(`<root>\n  <a x='1'\n       y = "2"  z='say "hi"'/>\n  <b   />\n</root>\n`, { indent: "  " });
+  assert.equal(out, `<root>\n  <a x="1"\n     y="2"\n     z='say "hi"'/>\n  <b/>\n</root>\n`);
+  assert.equal(format(`<r>\r\n<a  x="1"\r\n y="2"/></r>`, { indent: "\t" }), `<r>\r\n\t<a x="1"\r\n\t   y="2"/>\r\n</r>`);
+  // Values are never changed, even where they span lines.
+  assert.equal(format(`<r><a x="one\n   two"/></r>`, { indent: " " }), `<r>\n <a x="one\n   two"/>\n</r>`);
+});
+
+test("keeps a blank line between elements, several as one", () => {
+  assert.equal(format(`<r>\n\n<a/>\n\n\n\n<b/><c/>\n\n</r>`, { indent: "  " }), `<r>\n  <a/>\n\n  <b/>\n  <c/>\n</r>`);
+  assert.equal(format(`<?xml version="1.0"?>\n\n<r/>`, { indent: "  " }), `<?xml version="1.0"?>\n\n<r/>`);
+});
