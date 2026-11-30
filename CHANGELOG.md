@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The extension starts again in VS Code for the Web (vscode.dev,
+  github.dev). Since 0.7.1 its language server failed to start there
+  ("Server initialization failed … could not be cloned"), because the
+  `urdr.xslt.outputSchemas` setting was passed to it in a form a web
+  worker cannot receive. Saved transforms with `parameters` had the same
+  problem.
+
 ## 0.8.3
 
 - `Ctrl+Shift+P` (`Cmd+Shift+P`) opens the Command Palette again in XML

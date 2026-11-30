@@ -10,6 +10,7 @@ import { registerEditing } from "./editing.ts";
 import { registerXPath } from "./xpath-command.ts";
 import { describe, expand, inlineHttpStyles, previewPage, stylesheetHref, stylesheetLinks } from "./preview-html.ts";
 import type { TransformParams } from "./transforms.ts";
+import { plain } from "./plain.ts";
 
 /** A transform saved in the settings (`urdr.transforms`). Paths are
  * relative to the workspace folder. */
@@ -148,7 +149,8 @@ export function register(context: vscode.ExtensionContext, client: () => BaseLan
   const run = async (p: TransformParams): Promise<TransformAnswer> => {
     const c = client();
     if (!c) throw new Error("the Urðr-XML language server is not running");
-    return c.sendRequest<TransformAnswer>("urdr/transform", p);
+    // A saved transform's parameters come from the settings: see plain.ts.
+    return c.sendRequest<TransformAnswer>("urdr/transform", plain(p));
   };
 
   const showMessages = (answer: TransformAnswer, label: string) => {
