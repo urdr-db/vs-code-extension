@@ -34,3 +34,16 @@ test("no preset puts two commands on one key", () => {
 test("Oxygen's keys stay off for those who turned the older setting off", () => {
   for (const b of bindings.filter((b) => b.when.includes("'oxygen'"))) assert.match(b.when, /config\.urdr\.oxygenShortcuts/);
 });
+
+// Ctrl+Shift+P (Cmd+Shift+P) and F1 open VS Code's Command Palette.
+// No preset may take them, in any editor, even where Oxygen or XMLSpy
+// use the key for something else.
+test("no preset takes the Command Palette's keys", () => {
+  const norm = (k: string) => k.toLowerCase().split("+").sort().join("+");
+  const reserved = new Set(["ctrl+shift+p", "cmd+shift+p", "f1"].map(norm));
+  for (const b of bindings) {
+    for (const k of [b.key, b.mac ?? b.key]) {
+      assert.ok(!reserved.has(norm(k)), `${b.command} takes ${k}, which opens the Command Palette`);
+    }
+  }
+});

@@ -2,6 +2,9 @@
 
 ## 0.8.2
 
+- `Ctrl+Shift+P` (`Cmd+Shift+P`) opens the Command Palette again in XML
+  and XSLT files with the Oxygen keys. Format and Indent moves to
+  `Shift+Alt+F` (`Shift+Option+F`), VS Code's Format Document key.
 - XQuery and XSLT problems now say how to fix them. Functions are named
   as you wrote them (`concat()`, not `Q{http://www.w3.org/2005/xpath-functions}concat`)
   with the number of arguments they take; a misspelt function, type,
