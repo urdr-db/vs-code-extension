@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.4
 
 - The extension starts again in VS Code for the Web (vscode.dev,
   github.dev). Since 0.7.1 its language server failed to start there
