@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.2
+
+- XQuery and XSLT problems now say how to fix them. Functions are named
+  as you wrote them (`concat()`, not `Q{http://www.w3.org/2005/xpath-functions}concat`)
+  with the number of arguments they take; a misspelt function, type,
+  variable, prefix, keyword, XSLT element, attribute or template name
+  gets a "Did you mean …?"; an undeclared prefix comes with the line to
+  add (the usual URI for `tei`, `xlink`, `mods` and others); an
+  unclosed bracket names where it opens; and a stylesheet that is not
+  well-formed XML is marked at its line. The engine is now Urðr at
+  d576e08.
+
 ## 0.8.1
 
 - Large documents are checked much sooner: a 5 MB TEI document against
