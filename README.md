@@ -168,8 +168,14 @@ presets do:
 lines of its own, indented with the editor's tab settings. An element
 that holds text, or that the schema lets hold text, such as a TEI `<p>`,
 keeps its content as written, as adding line breaks there would add
-text; so do `xml:space="preserve"`, `xsl:text` and CDATA. Tags, comments
-and attributes stay as written. **Format Document** does the same.
+text; so do `xml:space="preserve"`, `xsl:text` and CDATA. A blank line
+between elements is kept (several become one). Tags are tidied
+everywhere, as that never changes text: one space before each
+attribute, none around `=`, values in double quotes (single quotes where
+the value holds a double quote), no space before `>` or `/>`. A tag
+written over several lines keeps one attribute per line, lined up under
+the first. Attribute values and comments stay as written. **Format
+Document** does the same.
 
 **Expand Selection** (`Shift+Alt+Right`, `Ctrl+Shift+Cmd+Right` on macOS)
 grows the selection by elements: the content, then the element, then its

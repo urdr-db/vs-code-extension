@@ -8,6 +8,11 @@
   `urdr.xslt.outputSchemas` setting was passed to it in a form a web
   worker cannot receive. Saved transforms with `parameters` had the same
   problem.
+- Format and Indent tidies tags: one space before each attribute, none
+  around `=`, values in double quotes, no space before `>` or `/>`, and
+  one attribute per line, lined up, where a tag was written over several
+  lines. It keeps a blank line between elements instead of removing it.
+  Text, including text inside a paragraph, still stays as written.
 
 ## 0.8.3
 
