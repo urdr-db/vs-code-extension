@@ -30,7 +30,11 @@ worker starts.
 
 The web bundles take `vscode-languageserver/node` from its browser half
 (`extension/scripts/bundle.mjs`), and a test checks they need nothing
-from Node. In the browser the server compiles the module once and hands
+from Node. The web client posts every message to the server's worker,
+which copies it (structured clone) rather than sending JSON, so anything
+taken from the settings is copied to plain data first
+(`extension/src/plain.ts`): VS Code hands out object settings as
+read-only Proxies, which a worker cannot receive. In the browser the server compiles the module once and hands
 it to each transformation worker; a worker starts from a blob URL, as a
 worker may only start one from its own origin.
 
