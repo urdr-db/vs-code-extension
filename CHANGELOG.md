@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The XSLT preview can run the result's scripts, when you allow them:
+  for one preview with **Allow Scripts in This Preview** in its menu, or
+  for all with the `urdr.preview.allowScripts` user setting. They stay
+  off by default, and the bar on top says when a page has scripts that
+  did not run. A workspace's own settings cannot turn them on.
+
 ## 0.8.4
 
 - The extension starts again in VS Code for the Web (vscode.dev,

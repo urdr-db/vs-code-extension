@@ -41,6 +41,17 @@ export interface PageOptions {
   /** The text of the stylesheets the page links, where they could be
    * read: whether they colour the page decides its background. */
   linked?: string[];
+  /** Whether scripts may run: off unless the user allowed them, for
+   * this preview or in their own settings. */
+  scripts?: boolean;
+}
+
+/** Whether an HTML result has scripts: `<script>` elements, event
+ * attributes such as `onclick`, or `javascript:` addresses in an
+ * attribute. Used only to
+ * say that they are off; the policy blocks them either way. */
+export function hasScripts(html: string): boolean {
+  return /<script\b/i.test(html) || /<[a-z][^>]*\son[a-z]+\s*=/i.test(html) || /<[a-z][^>]*=\s*["']?\s*javascript:/i.test(html);
 }
 
 /** VS Code puts its own styles first in every webview (the editor's font,
@@ -58,9 +69,6 @@ const BROWSER_DEFAULTS =
   "kbd{background-color:revert;color:revert;border:revert;border-radius:revert;box-shadow:revert;vertical-align:revert;padding:revert}" +
   "::-webkit-scrollbar{width:revert;height:revert}";
 
-/** The page the preview shows:the principal result (as HTML when it is
- * HTML, else as text), with messages and problems in a bar on top.
- * Scripts never run: the page allows none. */
 /** Whether the page gives its own background to the html or body
  * element, in its `<style>` elements, those elements' style attributes
  * or `css` (the stylesheets it links). A browser then paints the whole
@@ -81,15 +89,33 @@ export function paintsBackground(html: string, css: string[] = []): boolean {
   return false;
 }
 
+/** The page the preview shows: the principal result (as HTML when it is
+ * HTML, else as text), with messages and problems in a bar on top.
+ * Scripts run only with `options.scripts`; otherwise the page allows
+ * none. */
 export function previewPage(answer: TransformAnswer, options: PageOptions): string {
+  // With scripts on, the page's own scripts (inline, from the workspace
+  // or the web) run, and may read workspace files and the web. Nothing
+  // listens to messages from the page.
+  const scripts = options.scripts
+    ? ` script-src ${options.cspSource} https: 'unsafe-inline'; connect-src ${options.cspSource} https:;`
+    : "";
   const csp =
     `default-src 'none'; img-src ${options.cspSource} https: http: data:; media-src ${options.cspSource} https: http: data:; ` +
-    `style-src ${options.cspSource} https: 'unsafe-inline'; font-src ${options.cspSource} https: data:;`;
+    `style-src ${options.cspSource} https: 'unsafe-inline'; font-src ${options.cspSource} https: data:;` +
+    scripts;
   const head = `<meta http-equiv="Content-Security-Policy" content="${csp}"><base href="${escapeHtml(options.base)}">`;
   const notes: string[] = [];
   for (const p of answer.problems) notes.push(`<div class="urdr-error">${escapeHtml(describe(p))}</div>`);
   if (options.stale) notes.push(`<div class="urdr-note">Showing the last result that worked.</div>`);
   for (const m of answer.messages) notes.push(`<div class="urdr-message">${escapeHtml(m)}</div>`);
+  const first = answer.results[0];
+  if (!options.scripts && first && (first.method === "html" || first.method === "xhtml") && hasScripts(first.text)) {
+    notes.push(
+      `<div class="urdr-note">This page has scripts, which are off. To run them, choose Allow Scripts in This Preview ` +
+        `from the preview's menu (…) if you trust the stylesheet and the document.</div>`,
+    );
+  }
   const bar = notes.length
     ? `<div id="urdr-bar" style="all:initial;display:block;font:12px/1.4 var(--vscode-font-family,sans-serif);` +
       `background:var(--vscode-editorWidget-background,#eee);color:var(--vscode-foreground,#222);padding:6px 10px;` +

@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { TransformAnswer } from "../src/core.ts";
-import { expand, inlineHttpStyles, paintsBackground, previewPage, stylesheetHref, stylesheetLinks } from "../src/preview-html.ts";
+import { expand, hasScripts, inlineHttpStyles, paintsBackground, previewPage, stylesheetHref, stylesheetLinks } from "../src/preview-html.ts";
 import { threads } from "../src/node.ts";
 import { Transformer } from "../src/transforms.ts";
 
@@ -42,6 +42,28 @@ test("the preview page allows no scripts and shows problems on top", () => {
   const text = previewPage({ ...answer, messages: [], results: [{ href: "", text: "<a/>", method: "xml", mediaType: "application/xml" }] }, { cspSource: "s", base: "b/" });
   assert.match(text, /<pre>&lt;a\/&gt;<\/pre>/);
   assert.doesNotMatch(text, /urdr-bar/);
+});
+
+test("the preview runs scripts only when they are allowed, and says when they are off", () => {
+  const answer = (text: string): TransformAnswer => ({ results: [{ href: "", text, method: "html", mediaType: "text/html" }], messages: [], problems: [], needed: [] });
+  const html = "<html><head></head><body><script>document.title = 'x'</script><p>Hi</p></body></html>";
+  const off = previewPage(answer(html), { cspSource: "vscode-resource:", base: "b/" });
+  assert.doesNotMatch(off, /script-src|connect-src/);
+  assert.match(off, /<div class="urdr-note">This page has scripts, which are off\./);
+  const on = previewPage(answer(html), { cspSource: "vscode-resource:", base: "b/", scripts: true });
+  assert.match(on, /content="default-src 'none';[^"]* script-src vscode-resource: https: 'unsafe-inline'; connect-src vscode-resource: https:;"/);
+  assert.doesNotMatch(on, /urdr-note/);
+  // No note for a page without scripts, or for text results.
+  assert.doesNotMatch(previewPage(answer("<p>Hi</p>"), { cspSource: "s", base: "b/" }), /urdr-bar/);
+  const text = previewPage({ ...answer(html), results: [{ href: "", text: html, method: "xml", mediaType: "application/xml" }] }, { cspSource: "s", base: "b/" });
+  assert.doesNotMatch(text, /urdr-note/);
+});
+
+test("finds scripts in an HTML result", () => {
+  assert.ok(hasScripts(`<SCRIPT src="a.js"></SCRIPT>`));
+  assert.ok(hasScripts(`<button type="button" onclick="go()">Go</button>`));
+  assert.ok(hasScripts(`<a href="javascript:void(0)">x</a>`));
+  assert.ok(!hasScripts(`<p>The script once said: one = two, and javascript: is a scheme.</p><a href="x.html">x</a>`));
 });
 
 test("the preview puts stylesheets linked by http in place", async () => {

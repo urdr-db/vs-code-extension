@@ -222,9 +222,8 @@ the editor) shows the result next to the document, and updates it as you
 edit the document or the stylesheet, and when they or the files beside
 them change on disk, such as after a `git pull`. HTML results are shown
 as a page, as a browser shows it (on white, in the browser's fonts and
-margins, not in the editor's theme), with scripts turned off. Pictures,
-fonts and stylesheets load
-from the workspace and from the web; a stylesheet linked by `http`
+margins, not in the editor's theme), with scripts turned off (see
+below). Pictures, fonts and stylesheets load from the workspace and from the web; a stylesheet linked by `http`
 address, which the preview may not load itself, is read by the extension
 and put in the page. In VS Code for the Web, a stylesheet, picture or
 font from another site shows only if its server allows use by other
@@ -232,6 +231,18 @@ sites, with the `Access-Control-Allow-Origin: *` and
 `Cross-Origin-Resource-Policy: cross-origin` headers; the bar on top of
 the preview names a stylesheet that could not be read. Other results are
 shown as text.
+
+Scripts in the result don't run unless you allow them. When a page has
+scripts, the bar on top says so. To run them in one preview, choose
+**Allow Scripts in This Preview** from the preview's menu (…); they stay
+on until you close it, or until you choose **Block Scripts in This
+Preview**. To run them in every preview, turn on
+`urdr.preview.allowScripts` in your user settings. A workspace's own
+settings can't turn it on, so a project you cloned can't run its
+scripts without you choosing to. Allow scripts only for stylesheets and
+documents you trust: a script in the page can read the files in your
+workspace and send them to the web. It can't reach anything else in VS
+Code, and the extension doesn't act on messages from the page.
 
 The extension picks the stylesheet in this order:
 
@@ -267,6 +278,7 @@ output. `xsl:message` output goes to the **Urðr-XML: XSLT** output panel.
 | `urdr.validation.enabled` | `true` | Check XML documents against their schemas. |
 | `urdr.validation.fetchRemoteSchemas` | `true` | Download schemas named by `http(s)` address. |
 | `urdr.checkDelay` | `400` | Milliseconds to wait after typing stops before checking. |
+| `urdr.preview.allowScripts` | `false` | Run scripts in every XSLT preview. User settings only. |
 | `urdr.transforms` | `[]` | Saved XSLT transforms (see above). |
 | `urdr.transform.timeout` | `60` | Seconds a transformation may run before it is stopped. |
 | `urdr.keymap` | `oxygen` | Whose keys the element actions take: `oxygen`, `xmlspy` or `vscode`. |
