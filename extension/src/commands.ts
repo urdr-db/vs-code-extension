@@ -239,7 +239,52 @@ export function register(context: vscode.ExtensionContext, client: () => BaseLan
   );
 
   const previews = new Map<string, Preview>();
+  // The preview in front, for the commands that turn its scripts on and
+  // off, and the context key their menu entries read.
+  let active: Preview | undefined;
+  const showActive = () => void vscode.commands.executeCommand("setContext", "urdr.previewScripts", active?.scriptsOn() ?? false);
+  const track = (preview: Preview) => {
+    preview.panel.onDidChangeViewState(() => {
+      if (preview.panel.active) active = preview;
+      else if (active === preview) active = undefined;
+      showActive();
+    });
+    preview.panel.onDidDispose(() => {
+      if (active === preview) active = undefined;
+      showActive();
+    });
+    if (preview.panel.active) active = preview;
+    showActive();
+  };
   context.subscriptions.push(
+    vscode.commands.registerCommand("urdr.previewAllowScripts", async () => {
+      if (!active) return;
+      const preview = active;
+      const allow = "Allow Scripts";
+      const answer = await vscode.window.showWarningMessage(
+        "Allow scripts in this preview?",
+        {
+          modal: true,
+          detail:
+            "Scripts in the page can read files in your workspace and send them to the web. " +
+            "Allow them only if you trust the stylesheet and the document. They stay on until you close the preview.",
+        },
+        allow,
+      );
+      if (answer !== allow) return;
+      preview.allowScripts(true);
+      showActive();
+    }),
+    vscode.commands.registerCommand("urdr.previewBlockScripts", () => {
+      active?.allowScripts(false);
+      showActive();
+    }),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!e.affectsConfiguration("urdr.preview.allowScripts")) return;
+      for (const preview of previews.values()) preview.allowScripts(undefined);
+      showActive();
+    }),
+
     vscode.commands.registerCommand("urdr.preview", async (resource?: vscode.Uri) => {
       const doc = resource ? await vscode.workspace.openTextDocument(resource) : vscode.window.activeTextEditor?.document;
       if (!doc) {
@@ -261,8 +306,16 @@ export function register(context: vscode.ExtensionContext, client: () => BaseLan
       const preview = new Preview(choice, run, (a) => showMessages(a, choice.label));
       previews.set(key, preview);
       preview.panel.onDidDispose(() => previews.delete(key));
+      track(preview);
     }),
   );
+}
+
+/** Whether the user's own settings allow scripts in every preview. Only
+ * the user's value counts: a workspace's `.vscode/settings.json` comes
+ * with the files and may not turn scripts on. */
+function scriptsSetting(): boolean {
+  return vscode.workspace.getConfiguration("urdr").inspect<boolean>("preview.allowScripts")?.globalValue === true;
 }
 
 /** A live preview of one transformation, run again as its files change. */
@@ -276,6 +329,10 @@ class Preview {
   private lastGood: TransformAnswer | undefined;
   private readonly watched: Set<string>;
   private readonly disposables: vscode.Disposable[] = [];
+  private readonly roots: vscode.Uri[];
+  /** Scripts allowed or blocked for this preview by the user; undefined
+   * follows the setting. */
+  private scripts: boolean | undefined;
 
   constructor(choice: Choice, run: (p: TransformParams) => Promise<TransformAnswer>, messages: (a: TransformAnswer) => void) {
     this.choice = choice;
@@ -290,6 +347,7 @@ class Preview {
       { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
       { enableScripts: false, localResourceRoots: roots },
     );
+    this.roots = roots;
     this.watched = new Set([choice.stylesheet.toString(), ...(choice.source ? [choice.source.toString()] : [])]);
     // The folders of the stylesheet and the document: what they include
     // or read is most often beside them.
@@ -316,6 +374,20 @@ class Preview {
       for (const d of this.disposables) d.dispose();
     });
     this.panel.webview.html = `<!DOCTYPE html><html><body style="font-family:sans-serif;opacity:.6;padding:1em">Transforming with ${choice.label.replace(/</g, "&lt;")}…</body></html>`;
+    this.schedule(0);
+  }
+
+  /** Whether scripts run in this preview. */
+  scriptsOn(): boolean {
+    return this.scripts ?? scriptsSetting();
+  }
+
+  /** Allows or blocks scripts in this preview (its own choice then wins
+   * over the setting), or with undefined looks at the setting again;
+   * shows the page again when that changes whether scripts run. */
+  allowScripts(on: boolean | undefined): void {
+    if (on !== undefined) this.scripts = on;
+    if (this.panel.webview.options.enableScripts === this.scriptsOn()) return;
     this.schedule(0);
   }
 
@@ -371,7 +443,11 @@ class Preview {
       shown.results = [{ ...result, text }, ...shown.results.slice(1)];
       shown.messages = [...shown.messages, ...[...unread].map(([url, why]) => `The stylesheet ${url} ${why}.`)];
     }
-    this.panel.webview.html = previewPage(shown, { cspSource: this.panel.webview.cspSource, base, stale: failed && !!this.lastGood, linked });
+    const scripts = this.scriptsOn();
+    if (this.panel.webview.options.enableScripts !== scripts) {
+      this.panel.webview.options = { enableScripts: scripts, localResourceRoots: this.roots };
+    }
+    this.panel.webview.html = previewPage(shown, { cspSource: this.panel.webview.cspSource, base, stale: failed && !!this.lastGood, linked, scripts });
   }
 
   /** Stylesheets the page links, as read, kept while the preview is

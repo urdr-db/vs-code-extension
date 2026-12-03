@@ -148,7 +148,12 @@ replaced and the error says so.
 The extension side (`extension/src/commands.ts`) picks the stylesheet,
 asks the server with the `urdr/transform` request, and writes the results
 or shows them. The preview is a webview with scripts off, allowed to load
-files from the workspace and the document's folder, and from the web; its page
+files from the workspace and the document's folder, and from the web. The
+user may allow scripts in one preview (a command in its menu) or in all of
+them (`urdr.preview.allowScripts`, read from the user's settings only, so
+that a workspace's settings cannot turn it on); the webview then runs
+them, and the page's policy lets them load from the workspace and the web
+and fetch from both. Nothing listens to messages from the page. Its page
 (`extension/src/preview-html.ts`) adds a content security policy and a
 `<base>` so relative links and pictures resolve next to the document.
 VS Code puts its own styles first in every webview (the editor's colours,

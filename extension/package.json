@@ -51,6 +51,12 @@
           "default": true,
           "description": "Download schemas that documents name by http(s) address, such as the TEI schemas on tei-c.org. Downloads are kept, so each is read once."
         },
+        "urdr.preview.allowScripts": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Run JavaScript in every XSLT preview. Scripts in a page can read files in your workspace and send them to the web, so turn this on only if you trust every stylesheet and document you preview. To allow scripts in one preview only, use **Allow Scripts in This Preview** in the preview's menu. Only your user settings count: a workspace's settings cannot turn this on."
+        },
         "urdr.checkDelay": {
           "type": "number",
           "default": 400,
@@ -201,6 +207,16 @@
         "title": { "value": "Open XSLT Preview to the Side", "original": "Open XSLT Preview to the Side" },
         "category": { "value": "Urðr-XML", "original": "Urdr-XML" },
         "icon": "$(open-preview)"
+      },
+      {
+        "command": "urdr.previewAllowScripts",
+        "title": { "value": "Allow Scripts in This Preview", "original": "Allow Scripts in This Preview" },
+        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+      },
+      {
+        "command": "urdr.previewBlockScripts",
+        "title": { "value": "Block Scripts in This Preview", "original": "Block Scripts in This Preview" },
+        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
       }
     ],
     "keybindings": [
@@ -221,7 +237,9 @@
           "command": "urdr.preview",
           "when": "resourceLangId == xml || resourceLangId == xsl",
           "group": "navigation"
-        }
+        },
+        { "command": "urdr.previewAllowScripts", "when": "activeWebviewPanelId == 'urdr.preview' && !urdr.previewScripts" },
+        { "command": "urdr.previewBlockScripts", "when": "activeWebviewPanelId == 'urdr.preview' && urdr.previewScripts" }
       ],
       "editor/title/context": [
         { "command": "urdr.transform", "when": "resourceLangId == xml || resourceLangId == xsl" },
@@ -254,7 +272,9 @@
         { "command": "urdr.evaluateXPath", "when": "editorLangId == xml || editorLangId == xsl" },
         { "command": "urdr.compileOdd", "when": "resourceExtname == .odd" },
         { "command": "urdr.transform", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.preview", "when": "editorLangId == xml || editorLangId == xsl" }
+        { "command": "urdr.preview", "when": "editorLangId == xml || editorLangId == xsl" },
+        { "command": "urdr.previewAllowScripts", "when": "activeWebviewPanelId == 'urdr.preview' && !urdr.previewScripts" },
+        { "command": "urdr.previewBlockScripts", "when": "activeWebviewPanelId == 'urdr.preview' && urdr.previewScripts" }
       ]
     }
   },
