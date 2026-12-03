@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.5
 
 - The XSLT preview can run the result's scripts, when you allow them:
   for one preview with **Allow Scripts in This Preview** in its menu, or

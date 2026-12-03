@@ -2,40 +2,103 @@
   "name": "urdr-xml",
   "displayName": "Urðr-XML",
   "description": "Checks TEI and other XML against RELAX NG, XSD, Schematron and DTD, checks XSLT, XQuery and XPath, suggests what the schema allows, runs and previews XSLT, and reads TEI ODD files as schemas, with Urðr's own engine. No server, no Java.",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "publisher": "urdr-db",
   "icon": "images/icon.png",
-  "galleryBanner": { "color": "#1e1e1e", "theme": "dark" },
+  "galleryBanner": {
+    "color": "#1e1e1e",
+    "theme": "dark"
+  },
   "license": "MPL-2.0",
-  "repository": { "type": "git", "url": "https://github.com/urdr-db/vs-code-extension" },
-  "engines": { "vscode": "^1.95.0" },
-  "categories": ["Programming Languages", "Linters"],
-  "keywords": ["TEI", "XML", "RELAX NG", "Schematron", "XSD", "XSLT", "XQuery", "XPath", "digital humanities"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/urdr-db/vs-code-extension"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "TEI",
+    "XML",
+    "RELAX NG",
+    "Schematron",
+    "XSD",
+    "XSLT",
+    "XQuery",
+    "XPath",
+    "digital humanities"
+  ],
   "main": "./out/client.js",
   "browser": "./out/web/client.js",
-  "activationEvents": ["onLanguage:xml", "onLanguage:xsl", "onLanguage:xquery"],
+  "activationEvents": [
+    "onLanguage:xml",
+    "onLanguage:xsl",
+    "onLanguage:xquery"
+  ],
   "contributes": {
     "languages": [
       {
         "id": "xquery",
-        "aliases": ["XQuery", "xquery"],
-        "extensions": [".xq", ".xql", ".xqm", ".xqy", ".xquery"],
+        "aliases": [
+          "XQuery",
+          "xquery"
+        ],
+        "extensions": [
+          ".xq",
+          ".xql",
+          ".xqm",
+          ".xqy",
+          ".xquery"
+        ],
         "configuration": "./syntaxes/xquery.language-configuration.json"
       },
       {
         "id": "xml",
-        "extensions": [".tei", ".odd", ".rng", ".sch"]
+        "extensions": [
+          ".tei",
+          ".odd",
+          ".rng",
+          ".sch"
+        ]
       }
     ],
     "grammars": [
-      { "language": "xquery", "scopeName": "source.xquery", "path": "./syntaxes/xquery.tmLanguage.json" },
-      { "scopeName": "source.xpath", "path": "./syntaxes/xpath.tmLanguage.json" },
-      { "scopeName": "xpath-attributes.injection.urdr", "path": "./syntaxes/xpath-attributes.injection.json", "injectTo": ["text.xml", "text.xml.xsl"] },
-      { "scopeName": "xpath-avt.injection.urdr", "path": "./syntaxes/xpath-avt.injection.json", "injectTo": ["text.xml.xsl"] }
+      {
+        "language": "xquery",
+        "scopeName": "source.xquery",
+        "path": "./syntaxes/xquery.tmLanguage.json"
+      },
+      {
+        "scopeName": "source.xpath",
+        "path": "./syntaxes/xpath.tmLanguage.json"
+      },
+      {
+        "scopeName": "xpath-attributes.injection.urdr",
+        "path": "./syntaxes/xpath-attributes.injection.json",
+        "injectTo": [
+          "text.xml",
+          "text.xml.xsl"
+        ]
+      },
+      {
+        "scopeName": "xpath-avt.injection.urdr",
+        "path": "./syntaxes/xpath-avt.injection.json",
+        "injectTo": [
+          "text.xml.xsl"
+        ]
+      }
     ],
     "configurationDefaults": {
       "[xsl]": {
-        "editor.quickSuggestions": { "other": "on", "comments": "off", "strings": "on" }
+        "editor.quickSuggestions": {
+          "other": "on",
+          "comments": "off",
+          "strings": "on"
+        }
       }
     },
     "configuration": {
@@ -70,10 +133,18 @@
           "markdownDescription": "Saved XSLT transforms, for **Transform with XSLT…** and the preview. Paths are relative to the workspace folder. `output` may use `${fileBasenameNoExtension}`, `${fileDirname}` and `${workspaceFolder}`.",
           "items": {
             "type": "object",
-            "required": ["stylesheet"],
+            "required": [
+              "stylesheet"
+            ],
             "properties": {
-              "name": { "type": "string", "description": "Shown when choosing a transform." },
-              "stylesheet": { "type": "string", "description": "The stylesheet, such as xslt/tei-to-html.xsl." },
+              "name": {
+                "type": "string",
+                "description": "Shown when choosing a transform."
+              },
+              "stylesheet": {
+                "type": "string",
+                "description": "The stylesheet, such as xslt/tei-to-html.xsl."
+              },
               "source": {
                 "type": "string",
                 "description": "The documents it applies to, as a glob such as tei/**/*.xml. Leave out for a stylesheet that runs without a source."
@@ -84,11 +155,19 @@
               },
               "parameters": {
                 "type": "object",
-                "additionalProperties": { "type": "string" },
+                "additionalProperties": {
+                  "type": "string"
+                },
                 "description": "Stylesheet parameters by name (local or Q{uri}local)."
               },
-              "initialTemplate": { "type": "string", "description": "The named template to start at." },
-              "initialMode": { "type": "string", "description": "The mode to apply templates in." }
+              "initialTemplate": {
+                "type": "string",
+                "description": "The named template to start at."
+              },
+              "initialMode": {
+                "type": "string",
+                "description": "The mode to apply templates in."
+              }
             }
           }
         },
@@ -99,7 +178,9 @@
         },
         "urdr.xslt.outputSchemas": {
           "type": "object",
-          "additionalProperties": { "type": "string" },
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "markdownDescription": "Schemas for the elements stylesheets write, by namespace (`\"\"` for no namespace), as a path (from the workspace folder) or URL of a RELAX NG (`.rng`, `.rnc`), XSD or TEI ODD (`.odd`) file. Stylesheets that write TEI or HTML get the TEI (`tei_all`) and HTML schemas that ship with the extension unless a namespace is mapped here."
         },
@@ -111,8 +192,16 @@
         },
         "urdr.keymap": {
           "type": "string",
-          "enum": ["oxygen", "xmlspy", "vscode"],
-          "enumItemLabels": ["Oxygen", "XMLSpy", "VS Code"],
+          "enum": [
+            "oxygen",
+            "xmlspy",
+            "vscode"
+          ],
+          "enumItemLabels": [
+            "Oxygen",
+            "XMLSpy",
+            "VS Code"
+          ],
           "enumDescriptions": [
             "The keys of Oxygen XML Editor: Surround with Tags (Ctrl+E), Surround with the Last Tag (Ctrl+/), Delete Element Tags (Alt+Shift+X), Split Element (Alt+Shift+D), Join Elements (Alt+Shift+J), Format and Indent (Shift+Alt+F, VS Code's Format Document key) and Toggle Comment (Ctrl+Shift+,). Oxygen's line keys are left to VS Code, which uses them for several cursors.",
             "The keys of Altova XMLSpy: the problems list (F7 and F8, where XMLSpy checks and validates) and Transform with XSLT… (F10).",
@@ -138,98 +227,240 @@
     "commands": [
       {
         "command": "urdr.surroundWithTags",
-        "title": { "value": "Surround with Tags…", "original": "Surround with Tags…" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Surround with Tags…",
+          "original": "Surround with Tags…"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.surroundWithLastTag",
-        "title": { "value": "Surround with the Last Tag", "original": "Surround with the Last Tag" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Surround with the Last Tag",
+          "original": "Surround with the Last Tag"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.deleteElementTags",
-        "title": { "value": "Delete Element Tags", "original": "Delete Element Tags" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Delete Element Tags",
+          "original": "Delete Element Tags"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.splitElement",
-        "title": { "value": "Split Element", "original": "Split Element" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Split Element",
+          "original": "Split Element"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.joinElements",
-        "title": { "value": "Join Elements", "original": "Join Elements" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Join Elements",
+          "original": "Join Elements"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.formatAndIndent",
-        "title": { "value": "Format and Indent", "original": "Format and Indent" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Format and Indent",
+          "original": "Format and Indent"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.selectElement",
-        "title": { "value": "Select Element", "original": "Select Element" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Select Element",
+          "original": "Select Element"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.goToMatchingTag",
-        "title": { "value": "Go to Matching Tag", "original": "Go to Matching Tag" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Go to Matching Tag",
+          "original": "Go to Matching Tag"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.renameElement",
-        "title": { "value": "Rename Element", "original": "Rename Element" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Rename Element",
+          "original": "Rename Element"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.evaluateXPath",
-        "title": { "value": "Evaluate XPath…", "original": "Evaluate XPath…" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Evaluate XPath…",
+          "original": "Evaluate XPath…"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.copyXPath",
-        "title": { "value": "Copy XPath", "original": "Copy XPath" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Copy XPath",
+          "original": "Copy XPath"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.transform",
-        "title": { "value": "Transform with XSLT…", "original": "Transform with XSLT…" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" },
+        "title": {
+          "value": "Transform with XSLT…",
+          "original": "Transform with XSLT…"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        },
         "icon": "$(run)"
       },
       {
         "command": "urdr.compileOdd",
-        "title": { "value": "Compile ODD to RELAX NG", "original": "Compile ODD to RELAX NG" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Compile ODD to RELAX NG",
+          "original": "Compile ODD to RELAX NG"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.preview",
-        "title": { "value": "Open XSLT Preview to the Side", "original": "Open XSLT Preview to the Side" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" },
+        "title": {
+          "value": "Open XSLT Preview to the Side",
+          "original": "Open XSLT Preview to the Side"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        },
         "icon": "$(open-preview)"
       },
       {
         "command": "urdr.previewAllowScripts",
-        "title": { "value": "Allow Scripts in This Preview", "original": "Allow Scripts in This Preview" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Allow Scripts in This Preview",
+          "original": "Allow Scripts in This Preview"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       },
       {
         "command": "urdr.previewBlockScripts",
-        "title": { "value": "Block Scripts in This Preview", "original": "Block Scripts in This Preview" },
-        "category": { "value": "Urðr-XML", "original": "Urdr-XML" }
+        "title": {
+          "value": "Block Scripts in This Preview",
+          "original": "Block Scripts in This Preview"
+        },
+        "category": {
+          "value": "Urðr-XML",
+          "original": "Urdr-XML"
+        }
       }
     ],
     "keybindings": [
-      { "command": "urdr.surroundWithTags", "key": "ctrl+e", "mac": "cmd+e", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
-      { "command": "urdr.surroundWithLastTag", "key": "ctrl+/", "mac": "cmd+/", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
-      { "command": "urdr.deleteElementTags", "key": "alt+shift+x", "mac": "cmd+alt+x", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
-      { "command": "urdr.splitElement", "key": "alt+shift+d", "mac": "ctrl+alt+d", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
-      { "command": "urdr.joinElements", "key": "alt+shift+j", "mac": "cmd+alt+j", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
-      { "command": "urdr.formatAndIndent", "key": "shift+alt+f", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
-      { "command": "editor.action.commentLine", "key": "ctrl+shift+,", "mac": "cmd+shift+,", "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts" },
-      { "command": "workbench.actions.view.problems", "key": "f7", "when": "editorTextFocus && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'xmlspy'" },
-      { "command": "workbench.actions.view.problems", "key": "f8", "when": "editorTextFocus && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'xmlspy'" },
-      { "command": "urdr.transform", "key": "f10", "when": "editorTextFocus && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'xmlspy' && !inDebugMode" }
+      {
+        "command": "urdr.surroundWithTags",
+        "key": "ctrl+e",
+        "mac": "cmd+e",
+        "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts"
+      },
+      {
+        "command": "urdr.surroundWithLastTag",
+        "key": "ctrl+/",
+        "mac": "cmd+/",
+        "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts"
+      },
+      {
+        "command": "urdr.deleteElementTags",
+        "key": "alt+shift+x",
+        "mac": "cmd+alt+x",
+        "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts"
+      },
+      {
+        "command": "urdr.splitElement",
+        "key": "alt+shift+d",
+        "mac": "ctrl+alt+d",
+        "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts"
+      },
+      {
+        "command": "urdr.joinElements",
+        "key": "alt+shift+j",
+        "mac": "cmd+alt+j",
+        "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts"
+      },
+      {
+        "command": "urdr.formatAndIndent",
+        "key": "shift+alt+f",
+        "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts"
+      },
+      {
+        "command": "editor.action.commentLine",
+        "key": "ctrl+shift+,",
+        "mac": "cmd+shift+,",
+        "when": "editorTextFocus && !editorReadonly && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'oxygen' && config.urdr.oxygenShortcuts"
+      },
+      {
+        "command": "workbench.actions.view.problems",
+        "key": "f7",
+        "when": "editorTextFocus && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'xmlspy'"
+      },
+      {
+        "command": "workbench.actions.view.problems",
+        "key": "f8",
+        "when": "editorTextFocus && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'xmlspy'"
+      },
+      {
+        "command": "urdr.transform",
+        "key": "f10",
+        "when": "editorTextFocus && (editorLangId == xml || editorLangId == xsl) && config.urdr.keymap == 'xmlspy' && !inDebugMode"
+      }
     ],
     "menus": {
       "editor/title": [
@@ -238,15 +469,31 @@
           "when": "resourceLangId == xml || resourceLangId == xsl",
           "group": "navigation"
         },
-        { "command": "urdr.previewAllowScripts", "when": "activeWebviewPanelId == 'urdr.preview' && !urdr.previewScripts" },
-        { "command": "urdr.previewBlockScripts", "when": "activeWebviewPanelId == 'urdr.preview' && urdr.previewScripts" }
+        {
+          "command": "urdr.previewAllowScripts",
+          "when": "activeWebviewPanelId == 'urdr.preview' && !urdr.previewScripts"
+        },
+        {
+          "command": "urdr.previewBlockScripts",
+          "when": "activeWebviewPanelId == 'urdr.preview' && urdr.previewScripts"
+        }
       ],
       "editor/title/context": [
-        { "command": "urdr.transform", "when": "resourceLangId == xml || resourceLangId == xsl" },
-        { "command": "urdr.preview", "when": "resourceLangId == xml || resourceLangId == xsl" }
+        {
+          "command": "urdr.transform",
+          "when": "resourceLangId == xml || resourceLangId == xsl"
+        },
+        {
+          "command": "urdr.preview",
+          "when": "resourceLangId == xml || resourceLangId == xsl"
+        }
       ],
       "explorer/context": [
-        { "command": "urdr.compileOdd", "when": "resourceExtname == .odd", "group": "urdr" },
+        {
+          "command": "urdr.compileOdd",
+          "when": "resourceExtname == .odd",
+          "group": "urdr"
+        },
         {
           "command": "urdr.transform",
           "when": "resourceLangId == xml || resourceLangId == xsl",
@@ -259,22 +506,70 @@
         }
       ],
       "commandPalette": [
-        { "command": "urdr.surroundWithTags", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.surroundWithLastTag", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.deleteElementTags", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.splitElement", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.joinElements", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.renameElement", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.formatAndIndent", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.selectElement", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.goToMatchingTag", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.copyXPath", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.evaluateXPath", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.compileOdd", "when": "resourceExtname == .odd" },
-        { "command": "urdr.transform", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.preview", "when": "editorLangId == xml || editorLangId == xsl" },
-        { "command": "urdr.previewAllowScripts", "when": "activeWebviewPanelId == 'urdr.preview' && !urdr.previewScripts" },
-        { "command": "urdr.previewBlockScripts", "when": "activeWebviewPanelId == 'urdr.preview' && urdr.previewScripts" }
+        {
+          "command": "urdr.surroundWithTags",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.surroundWithLastTag",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.deleteElementTags",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.splitElement",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.joinElements",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.renameElement",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.formatAndIndent",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.selectElement",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.goToMatchingTag",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.copyXPath",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.evaluateXPath",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.compileOdd",
+          "when": "resourceExtname == .odd"
+        },
+        {
+          "command": "urdr.transform",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.preview",
+          "when": "editorLangId == xml || editorLangId == xsl"
+        },
+        {
+          "command": "urdr.previewAllowScripts",
+          "when": "activeWebviewPanelId == 'urdr.preview' && !urdr.previewScripts"
+        },
+        {
+          "command": "urdr.previewBlockScripts",
+          "when": "activeWebviewPanelId == 'urdr.preview' && urdr.previewScripts"
+        }
       ]
     }
   },
