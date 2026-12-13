@@ -36,6 +36,12 @@ cargo test --workspace
 cd extension && npm run build && npm test
 ```
 
+Commits and pull requests carry no AI attribution: no commit authored
+or committed as Claude, no `Co-Authored-By: Claude` or `Claude-Session`
+trailer, and no "Generated with Claude Code" footer or claude.ai session
+link in the description. The `Attribution` check
+(`.github/workflows/attribution.yml`) fails a pull request that has one.
+
 ## Releasing
 
 Set the new version in `extension/package.json` and add a section for it
