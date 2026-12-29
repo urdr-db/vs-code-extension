@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.6
+
+- The engine is now that of Urðr 0.7.0. In XQuery,
+  `fn:load-xquery-module` looks for a relative location beside the module
+  that calls it, as `import module` does.
+- The library that reads JSON (serde_json) moves to 1.0.157, for the
+  advisories RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+
 ## 0.8.5
 
 - The XSLT preview can run the result's scripts, when you allow them:
