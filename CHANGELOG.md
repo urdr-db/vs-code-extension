@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.7
+
+- The extension has a new icon, and its page a new splash image.
+
 ## 0.8.6
 
 - The engine is now that of Urðr 0.7.0. In XQuery,
