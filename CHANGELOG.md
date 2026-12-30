@@ -5,6 +5,12 @@
 - XQuery: pointing at a function or variable says what it is: its
   arguments and types, what it does, where it is declared, and what an
   xqDoc comment (`(:~ … :)`) before it says.
+- XQuery: in a path, the elements and attributes of the documents are
+  suggested, from the TEI and HTML schemas or those of
+  `urdr.xslt.inputSchemas`. What may stand at that place comes first, as
+  under the step before it (`//tei:app/`), in a predicate, or under what
+  a variable was given. A name taken after `tei:` also declares the
+  prefix when the query does not.
 - XQuery: while a call is typed, a box shows its arguments.
 - XQuery: **Rename Symbol** (`F2`) renames a variable or function
   everywhere, also in the workspace's queries that import the module. A

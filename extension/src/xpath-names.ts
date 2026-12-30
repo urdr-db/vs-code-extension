@@ -31,7 +31,7 @@ function mask(expr: string): string {
  * unknown. */
 type Parents = Name[] | "root" | undefined;
 
-const nameOf = (qname: string, e: Expression): Name | undefined => {
+export const nameOf = (qname: string, e: Pick<Expression, "scope" | "elementNamespace">): Name | undefined => {
   const m = /^Q\{([^}]*)\}(.*)$/.exec(expand(qname, (p) => e.scope.get(p), e.elementNamespace));
   return m && !m[1]!.startsWith("urn:unbound:") ? [m[1]!, m[2]!] : undefined;
 };
@@ -152,7 +152,7 @@ export interface NameSuggestion {
   rank: number;
 }
 
-const written = (n: Name, e: Expression, attribute: boolean): string | undefined => {
+export const written = (n: Name, e: Pick<Expression, "scope" | "elementNamespace">, attribute: boolean): string | undefined => {
   if (n[0] === XML_NS) return `xml:${n[1]}`;
   if (n[0] === (attribute ? "" : e.elementNamespace)) return n[1];
   for (const [p, uri] of e.scope) if (p && uri === n[0]) return `${p}:${n[1]}`;

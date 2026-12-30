@@ -23,6 +23,7 @@ import {
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { builtins, check, outline, validate, type Kind } from "./core.ts";
 import { suggestQuery } from "./xquery-complete.ts";
+import { queryNamespaces } from "./xquery-names.ts";
 import { suggestXslt } from "./xsl-complete.ts";
 import { hoverQuery, querySignature } from "./xquery-hover.ts";
 import { hoverXslt, signatureHelp } from "./xsl-hover.ts";
@@ -368,8 +369,8 @@ export function serve(connection: Connection, platform: Platform): void {
   connection.onCompletion(async (params): Promise<CompletionItem[]> => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) return [];
-    // These begin a step in a stylesheet's XPath, and nothing elsewhere.
-    if (["@", "["].includes(params.context?.triggerCharacter ?? "") && kindOf(doc) !== "xslt") return [];
+    // These begin a step in XPath, and nothing elsewhere.
+    if (["@", "["].includes(params.context?.triggerCharacter ?? "") && kindOf(doc) === "xml") return [];
     if (kindOf(doc) === "xquery") return queryCompletion(doc, params.position, params.context?.triggerKind === 1);
     if (kindOf(doc) === "xslt") return stylesheetCompletion(doc, params.position);
     if (kindOf(doc) !== "xml") return [];
@@ -401,12 +402,14 @@ export function serve(connection: Connection, platform: Platform): void {
     attribute: CompletionItemKind.Property,
   } as const;
 
-  /** In an XQuery file: keywords, functions and variables. */
+  /** In an XQuery file: keywords, functions, variables, and the names of
+   * elements and attributes in paths. */
   async function queryCompletion(doc: TextDocument, position: { line: number; character: number }, explicit: boolean): Promise<CompletionItem[]> {
     const modules = await modulesOf(doc, false).catch(() => undefined);
     if (!modules) return [];
     const offset = doc.offsetAt(position);
-    return suggestQuery(modules, offset, builtins(), explicit).map((s) => ({
+    const inputs = await inputsOf(doc.uri, queryNamespaces(doc.getText(), offset));
+    return suggestQuery(modules, offset, builtins(), explicit, inputs).map((s) => ({
       label: s.label,
       kind: QUERY_KINDS[s.kind],
       detail: s.detail,
@@ -414,6 +417,7 @@ export function serve(connection: Connection, platform: Platform): void {
       sortText: `${s.rank}${s.label}`,
       insertTextFormat: InsertTextFormat.Snippet,
       textEdit: { range: { start: doc.positionAt(s.start), end: position }, newText: s.insert },
+      additionalTextEdits: s.also && [{ range: { start: doc.positionAt(s.also.at), end: doc.positionAt(s.also.at) }, newText: s.also.text }],
       command: s.retrigger ? { title: "Suggest", command: "editor.action.triggerSuggest" } : undefined,
     }));
   }
