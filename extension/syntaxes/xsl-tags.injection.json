@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "scopeName": "xsl-tags.injection.urdr",
+  "comment": "The names of xsl: tags take the colour of keywords, so that the instructions stand out from the elements a stylesheet writes.",
+  "injectionSelector": "L:text.xml.xsl -meta.tag -comment -string -meta.embedded",
+  "patterns": [
+    {
+      "name": "meta.tag.xml",
+      "begin": "(</?)(xsl:([-\\w.]+))",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.xml"
+        },
+        "2": {
+          "name": "entity.name.tag.xml keyword.control.xsl"
+        },
+        "3": {
+          "name": "keyword.control.xsl"
+        }
+      },
+      "end": "/?>",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.tag.xml"
+        }
+      },
+      "patterns": [
+        {
+          "include": "text.xml#tagStuff"
+        }
+      ]
+    }
+  ]
+}

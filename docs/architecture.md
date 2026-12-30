@@ -237,11 +237,36 @@ use to its declaration: a local variable in scope first, then a global,
 and a function by name and number of arguments. The server answers
 definition, references and document symbols from it.
 
+For stylesheets, more is built on the same reading:
+
+- `xsl-hover.ts` answers hovers and argument hints. What elements do is
+  in `xsl-docs.ts`; what built-in functions do, and the names of their
+  parameters, in `function-docs.ts`. Their types come from the engine's
+  table (`builtinFunctions`). Tests check that both cover every element
+  of the schema and every function of the table.
+- `xsl-rename.ts` renames a declaration and its uses. It applies the
+  edits to the texts first, reads them again, and refuses when a use
+  then resolves to another declaration. The stylesheets that include or
+  import a module are found by `includers.ts`, among those the client
+  lists (`urdr/stylesheets`).
+- `xsl-lint.ts` finds undeclared names and unused local variables. The
+  engine's check reports one error, and unknown variables and functions
+  not at all, as it doesn't compile the stylesheet. It says nothing
+  where names may come from elsewhere: a module that can't be read,
+  packages, imported schemas, extension elements, `use-when`, function
+  namespaces the stylesheet declares nothing in, and names an including
+  stylesheet declares.
+
 ## Colours
 
 XQuery has its own grammar (`syntaxes/xquery.tmLanguage.json`). XPath
 (`syntaxes/xpath.tmLanguage.json`) has no language of its own: two
 injections put it into VS Code's XML grammars, one into the attributes
 that hold an expression or pattern (by name, in any XML file), one into
-the `{…}` of attribute values in XSLT files. `test/xpath-grammar.test.mts`
+the `{…}` of attribute values in XSLT files. A third
+(`syntaxes/xsl-tags.injection.json`) gives the names of `xsl:` tags the
+scope of keywords. Which text holds `{…}` depends on `expand-text`, which
+a grammar can't follow, so the server gives those colours as semantic
+tokens (`extension/src/xpath-tokens.ts`), by the same grammar's rules;
+`package.json` maps them to its scopes. `test/xpath-grammar.test.mts`
 runs them with copies of VS Code's XML and XSL grammars.

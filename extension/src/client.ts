@@ -1,7 +1,7 @@
 // The extension in desktop VS Code: starts the language server in a
 // Node process and passes it the settings.
 import * as vscode from "vscode";
-import { clientOptions } from "./client-common.ts";
+import { answerRequests, clientOptions } from "./client-common.ts";
 import { register } from "./commands.ts";
 import { LanguageClient, TransportKind, type ServerOptions } from "vscode-languageclient/node";
 
@@ -16,6 +16,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
   const options = clientOptions({ cacheDir: vscode.Uri.joinPath(context.globalStorageUri, "schemas").fsPath });
   client = new LanguageClient("urdr", "Urðr-XML", server, options);
+  answerRequests(client);
   await client.start();
 }
 

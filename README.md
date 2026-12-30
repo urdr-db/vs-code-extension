@@ -39,6 +39,15 @@ XSLT 3.0 stylesheets and XQuery 3.1 modules are checked too, with the
 stylesheets they include or import and the library modules they import.
 They stop at the first error, as an XSLT or XQuery processor does, so
 fix one to see the next.
+
+In stylesheets, names that are not declared are marked as well, all at
+once: variables, functions (also built-in ones, with a wrong number of
+arguments), named templates, keys and attribute sets. A name that a
+stylesheet of the workspace declares, and that includes or imports this
+one, counts as declared. Nothing is said where the names can't be known,
+such as when an included file is missing or a package is used. Local
+variables and parameters that nothing uses are greyed out.
+
 In XSLT and XQuery, **Go to Definition** (`F12`), **Find All
 References** (`Shift+F12`) and the **Outline** work for templates,
 functions, variables, parameters, modes, keys and attribute sets, also
@@ -52,7 +61,17 @@ open files that include or import it.
 XQuery files also get syntax colours, which VS Code doesn't have on its own.
 So does the XPath inside XSLT and Schematron: in `select`, `test`,
 `match` and the other attributes that hold an expression or pattern, and
-in the `{…}` of XSLT attribute value templates.
+in the `{…}` of XSLT attribute value templates, and of text where
+`expand-text="yes"` applies. In `.xsl` and `.xslt` files the `xsl:` tags
+have a colour of their own, so that they stand out from the elements the
+stylesheet writes.
+
+In stylesheets, **Rename Symbol** (`F2`) renames a variable, parameter,
+template, function, mode, key or attribute set everywhere it is used, also
+in the modules the stylesheet includes or imports, and in the workspace's
+stylesheets that include or import it. The prefix stays as it is. A
+rename that would change what the stylesheet does, as when the new name
+is taken, is refused.
 
 Many schema problems come with quick fixes (the light bulb, or
 `Ctrl+.`), from what the schema allows there:
@@ -104,6 +123,13 @@ In XQuery files, the engine's built-in functions (with `map:`, `array:`
 and the other prefixes), keywords, the functions and global variables of
 the module and the library modules it imports, and the variables in
 scope after `$` are suggested.
+
+In stylesheets, hovering over an `xsl:` element or attribute says what it
+does, and over a function, variable, template, key or mode what it is:
+its parameters and types, its value, and the comment (or `xd:doc`) right
+before its declaration. Built-in functions show their types and what
+they do. While you write a call, the function's arguments are shown, and
+in `xsl:with-param` those of the template called.
 
 ## Evaluate XPath
 

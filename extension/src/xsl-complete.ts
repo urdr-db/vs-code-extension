@@ -7,13 +7,14 @@
 // templates) the functions, and the variables and parameters in scope.
 // Where a template or a mode is named, the stylesheet's templates and
 // modes, also from the modules it includes or imports.
-import type { Loaded } from "./code-nav.ts";
+import { expand, type Loaded } from "./code-nav.ts";
 import { attributeName, contextAt } from "./context.ts";
 import type { Docs } from "./docs.ts";
 import { documentOutline } from "./document-outline.ts";
+import { elements } from "./elements.ts";
 import { Index, suggest, type Name, type Outline, type OutlineAttribute, type OutlineElement, type Suggestion } from "./suggest.ts";
 import { arityText, call, escapeSnippet, inCommentOrString, URDR_PREFIXES, type Builtin, type QuerySuggestion } from "./xquery-complete.ts";
-import { XPATH } from "./xsl-symbols.ts";
+import { plainAttribute, XPATH } from "./xsl-symbols.ts";
 
 export const XSLT_NS = "http://www.w3.org/1999/XSL/Transform";
 
@@ -115,8 +116,34 @@ function expressionAt(text: string, offset: number): string | undefined {
   const open = v.lastIndexOf("{");
   if (open < 0 || v.indexOf("}", open) >= 0) return undefined;
   // xsl: attributes that are not templates hold names, not expressions.
-  if (isXsl && ["name", "mode", "as", "href", "use-attribute-sets", "version", "exclude-result-prefixes", "extension-element-prefixes"].includes(attr[1])) return undefined;
+  if (isXsl && plainAttribute(place.element.local, attr[1])) return undefined;
   return place.partial.slice(open + 1);
+}
+
+/** The expression's text before `offset`, in an attribute or in a text
+ * value template; undefined outside expressions. */
+export function expressionBefore(self: Loaded, offset: number): string | undefined {
+  const inText = self.module.textTemplates?.find((t) => t.start <= offset && offset <= t.end);
+  return inText ? self.text.slice(inText.start, offset) : expressionAt(self.text, offset);
+}
+
+/** The template called where `offset` is in the start tag of an
+ * `xsl:with-param`, and the parameter that names, as expanded names. */
+export function calledTemplate(text: string, offset: number): { template: string; param?: string } | undefined {
+  const { place } = contextAt(text, offset);
+  if ((place.kind !== "value" && place.kind !== "attribute") || place.element.namespace !== XSLT_NS || place.element.local !== "with-param") return undefined;
+  // The tag being written is not finished, so the element around it is
+  // the innermost still open before it.
+  const tag = text.lastIndexOf("<", offset - 1);
+  const around = elements(text.slice(0, tag)).filter((e) => !e.close && e.open.kind === "start").at(-1);
+  if (!around || !/(?:^|:)call-template$/.test(around.open.name)) return undefined;
+  const nameIn = (from: number, to: number) => /\sname\s*=\s*(?:"\s*([^"\s]*)|'\s*([^'\s]*))/.exec(text.slice(from, to));
+  const called = nameIn(around.open.nameEnd, around.open.end);
+  const own = nameIn(tag, Math.max(offset, text.indexOf(">", offset)));
+  const ns = (p: string) => place.element.scope.get(p);
+  const template = called?.[1] ?? called?.[2];
+  const param = own?.[1] ?? own?.[2];
+  return template ? { template: expand(template, ns), param: param ? expand(param, ns) : undefined } : undefined;
 }
 
 /** What a named attribute names, for `name` on `xsl:call-template` and
@@ -233,8 +260,18 @@ export function suggestXslt(modules: Loaded[], offset: number, schema: Outline |
   const self = modules[0];
   if (!self) return [];
   const text = self.text;
-  const expr = expressionAt(text, offset);
+  const expr = expressionBefore(self, offset);
   if (expr !== undefined) return expressionSuggestions(modules, offset, expr, builtins).map((s) => ({ kind: "query", suggestion: s }));
+  const { place } = contextAt(text, offset);
+  const called = place.kind === "value" && place.attribute === "name" ? calledTemplate(text, offset) : undefined;
+  if (called && place.kind === "value") {
+    const start = offset - place.partial.length;
+    const params = modules.flatMap((m) => m.module.declarations).find((d) => d.kind === "template" && d.name === called.template)?.params ?? [];
+    return params.map((p) => ({
+      kind: "query",
+      suggestion: { label: p.label, kind: "variable", insert: escapeSnippet(p.label), detail: `${p.type ?? "parameter"}${p.required ? ", required" : ""}`, start, rank: p.required ? 0 : 1 },
+    }));
+  }
   const named = nameListAt(text, offset);
   if (named) return nameSuggestions(modules, offset, named.kind, named.typed).map((s) => ({ kind: "query", suggestion: s }));
   const index = schema ? stylesheetIndex(schema, text, offset, outputs, docs) : new Index(documentOutline(text, offset), { elements: new Map(), attributes: new Map() });

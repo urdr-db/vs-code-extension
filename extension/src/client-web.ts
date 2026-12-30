@@ -3,7 +3,7 @@
 // worker sees neither.
 import * as vscode from "vscode";
 import { LanguageClient } from "vscode-languageclient/browser";
-import { clientOptions } from "./client-common.ts";
+import { answerRequests, clientOptions } from "./client-common.ts";
 import { register } from "./commands.ts";
 
 let client: LanguageClient | undefined;
@@ -28,6 +28,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   client.onRequest("urdr/store/set", async (p: { area: string; key: string; text: string }) => {
     await vscode.workspace.fs.writeFile(kept(p.area, p.key), new TextEncoder().encode(p.text));
   });
+  answerRequests(client);
   await client.start();
 }
 

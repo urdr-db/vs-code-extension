@@ -342,9 +342,11 @@ pub fn validate_json(request: &str) -> String {
 /// The built-in functions a query may call, for suggestions: the engine's
 /// own table, so the extension never suggests a function the checks
 /// reject. A JSON array of
-/// `{"prefix", "name", "namespace", "arities", "variadicFrom"}`, where
-/// `arities` lists the counts of arguments accepted below `variadicFrom`
-/// (null unless the function takes that many or more, as `fn:concat`).
+/// `{"prefix", "name", "namespace", "arities", "variadicFrom",
+/// "signatures"}`, where `arities` lists the counts of arguments accepted
+/// below `variadicFrom` (null unless the function takes that many or
+/// more, as `fn:concat`), and `signatures` has, for each count the
+/// specification gives types for, `{"parameters": [type...], "result"}`.
 #[must_use]
 pub fn builtin_functions_json() -> String {
     let version = Version::default();
@@ -356,6 +358,11 @@ pub fn builtin_functions_json() -> String {
                 return None;
             }
             let variadic = f.variadic_from();
+            let signatures: Vec<Value> = all
+                .iter()
+                .filter_map(|&n| urdr_xq_functions::types::types(f, n))
+                .map(|(parameters, result)| json!({ "parameters": parameters, "result": result }))
+                .collect();
             let arities: Vec<usize> = all
                 .into_iter()
                 .filter(|&n| variadic.is_none_or(|min| n < min))
@@ -366,6 +373,7 @@ pub fn builtin_functions_json() -> String {
                 "namespace": f.namespace.uri(),
                 "arities": arities,
                 "variadicFrom": variadic,
+                "signatures": signatures,
             }))
         })
         .collect();

@@ -14,6 +14,9 @@ import {
   type SelectionRange,
   Diagnostic,
   DiagnosticSeverity,
+  DiagnosticTag,
+  ErrorCodes,
+  ResponseError,
   TextDocuments,
   TextDocumentSyncKind,
 } from "vscode-languageserver/node";
@@ -21,6 +24,11 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 import { builtins, check, outline, validate, type Kind } from "./core.ts";
 import { suggestQuery } from "./xquery-complete.ts";
 import { suggestXslt } from "./xsl-complete.ts";
+import { hoverXslt, signatureHelp } from "./xsl-hover.ts";
+import { undefinedNames, unusedNames } from "./xsl-lint.ts";
+import { RenameError, renameEdits, renameRange } from "./xsl-rename.ts";
+import { includersOf } from "./includers.ts";
+import { encodeTokens, textTemplateTokens, TOKEN_TYPES } from "./xpath-tokens.ts";
 import { prefetchModules } from "./prefetch.ts";
 import { readDocs, type Docs } from "./docs.ts";
 import { schemaHints } from "./hints.ts";
@@ -71,6 +79,8 @@ export function serve(connection: Connection, platform: Platform): void {
         selectionRangeProvider: true,
         codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
         documentSymbolProvider: true,
+        signatureHelpProvider: { triggerCharacters: ["(", ",", '"', "'"], retriggerCharacters: [")"] },
+        semanticTokensProvider: { legend: { tokenTypes: [...TOKEN_TYPES], tokenModifiers: [] }, full: true },
       },
     };
   });
@@ -146,7 +156,7 @@ export function serve(connection: Connection, platform: Platform): void {
   async function codeDiagnostics(kind: Kind, uri: string, text: string, read: ReturnType<typeof makeReader>): Promise<Diagnostic[]> {
     const known = kind === "xpath" ? {} : await prefetchModules(kind, uri, text, read);
     const answer = await check(kind, uri, text, read, known);
-    return answer.problems.map((p) => {
+    const problems: Diagnostic[] = answer.problems.map((p) => {
       let start = 0;
       let end = 1;
       if (p.start !== null) {
@@ -166,6 +176,34 @@ export function serve(connection: Connection, platform: Platform): void {
         message: explain(where + p.message),
       };
     });
+    if (kind !== "xslt") return problems;
+    // Names the engine's check says nothing of (xsl-lint.ts).
+    const modules = await load(uri, text, read, xslModule);
+    const found = await undefinedNames(modules, builtins(), async () => {
+      const all = await includersOf(uri, await stylesheets(), read);
+      return all.map((u) => async () => load(u, (await read(u)) ?? "", read, xslModule));
+    });
+    for (const p of found) {
+      const at = range(text, p.start, p.end);
+      // The engine's own word for the same mistake is enough.
+      if (problems.some((q) => q.severity === DiagnosticSeverity.Error && q.code === p.code && q.range.start.line === at.start.line)) continue;
+      problems.push({ range: at, severity: DiagnosticSeverity.Warning, code: p.code, source: "Urðr XSLT", message: p.message });
+    }
+    for (const p of unusedNames(modules[0]!)) {
+      problems.push({ range: range(text, p.start, p.end), severity: DiagnosticSeverity.Hint, tags: [DiagnosticTag.Unnecessary], code: p.code, source: "Urðr XSLT", message: p.message });
+    }
+    return problems;
+  }
+
+  /** The stylesheets of the workspace, from the client, kept a while:
+   * those that include or import another are looked for among them. */
+  let listed: { at: number; uris: Promise<string[]> } | undefined;
+  function stylesheets(fresh = false): Promise<string[]> {
+    if (!listed || fresh || Date.now() - listed.at > 30_000) {
+      listed = { at: Date.now(), uris: connection.sendRequest<string[]>("urdr/stylesheets").catch(() => []) };
+    }
+    const open = documents.all().filter((d) => kindOf(d) === "xslt").map((d) => d.uri);
+    return listed.uris.then((uris) => [...new Set([...open, ...uris])]);
   }
 
   async function xmlDiagnostics(uri: string, text: string, read: ReturnType<typeof makeReader>): Promise<Diagnostic[]> {
@@ -366,6 +404,14 @@ export function serve(connection: Connection, platform: Platform): void {
     return p;
   }
 
+  /** The output schemas of a stylesheet, and what they document. */
+  async function outputsOf(doc: TextDocument) {
+    const wanted = outputSchemas(doc.getText(), outputMapping(doc.uri), (file) => new URL(file, platform.schemas()).href);
+    const read = (await Promise.all(wanted.map(outputOutline))).filter((o) => o !== undefined);
+    const docs: Docs | undefined = read.length ? { elements: new Map(read.flatMap((o) => [...o.docs.elements])), attributes: new Map(read.flatMap((o) => [...o.docs.attributes])) } : undefined;
+    return { read, docs };
+  }
+
   /** In a stylesheet: xsl: names, the literal result elements of its
    * output schemas and those it uses, and in XPath the functions,
    * variables, templates and modes. */
@@ -374,9 +420,7 @@ export function serve(connection: Connection, platform: Platform): void {
     if (!modules) return [];
     const offset = doc.offsetAt(position);
     const schema = await xsltOutline();
-    const wanted = outputSchemas(doc.getText(), outputMapping(doc.uri), (file) => new URL(file, platform.schemas()).href);
-    const read = (await Promise.all(wanted.map(outputOutline))).filter((o) => o !== undefined);
-    const docs = read.length ? { elements: new Map(read.flatMap((o) => [...o.docs.elements])), attributes: new Map(read.flatMap((o) => [...o.docs.attributes])) } : undefined;
+    const { read, docs } = await outputsOf(doc);
     const used = new Set(documentOutline(doc.getText()).elements.map((e) => `${e.name[0]}\u0000${e.name[1]}`));
     return suggestXslt(modules, offset, schema, builtins(), read.map((o) => o.outline), docs).map((x, i) => {
       if (x.kind === "query") {
@@ -427,6 +471,11 @@ export function serve(connection: Connection, platform: Platform): void {
 
   connection.onHover(async (params) => {
     const doc = documents.get(params.textDocument.uri);
+    if (doc && kindOf(doc) === "xslt") {
+      const [modules, schema, { read, docs }] = await Promise.all([modulesOf(doc, false), xsltOutline(), outputsOf(doc)]);
+      const h = modules && hoverXslt(modules, doc.offsetAt(params.position), schema, builtins(), read.map((o) => o.outline), docs);
+      return h ? { contents: { kind: MarkupKind.Markdown, value: h.markdown }, range: { start: doc.positionAt(h.start), end: doc.positionAt(h.end) } } : null;
+    }
     if (!doc || kindOf(doc) !== "xml") return null;
     const index = await indexFor(doc).catch(() => undefined);
     if (!index) return null;
@@ -436,6 +485,27 @@ export function serve(connection: Connection, platform: Platform): void {
       contents: { kind: MarkupKind.Markdown, value: h.markdown },
       range: { start: doc.positionAt(h.start), end: doc.positionAt(h.end) },
     };
+  });
+
+  // In stylesheets, the arguments of the function or template called.
+  connection.onSignatureHelp(async (params) => {
+    const doc = documents.get(params.textDocument.uri);
+    if (!doc || kindOf(doc) !== "xslt") return null;
+    const modules = await modulesOf(doc, false);
+    const help = modules && signatureHelp(modules, doc.offsetAt(params.position), builtins());
+    if (!help) return null;
+    return {
+      ...help,
+      signatures: help.signatures.map((s) => ({ label: s.label, documentation: s.documentation, parameters: s.parameters.map((label) => ({ label })) })),
+    };
+  });
+
+  // The colours of XPath in text value templates (xpath-tokens.ts).
+  connection.languages.semanticTokens.on((params) => {
+    const doc = documents.get(params.textDocument.uri);
+    if (!doc || kindOf(doc) !== "xslt") return { data: [] };
+    const text = doc.getText();
+    return { data: encodeTokens(text, textTemplateTokens(text, xslModule(text).textTemplates ?? [])) };
   });
 
   // Renaming an element renames its end tag too.
@@ -465,14 +535,48 @@ export function serve(connection: Connection, platform: Platform): void {
       uses: l.pointers.filter((p) => !p.document && p.id === at.id).map(toRange),
     };
   };
+  /** What a stylesheet declares, or a use of it. */
+  const declaredNameAt = (uri: string, position: { line: number; character: number }) => {
+    const doc = documents.get(uri);
+    if (!doc || kindOf(doc) !== "xslt") return undefined;
+    const text = doc.getText();
+    const at = renameRange({ uri, text, module: xslModule(text) }, doc.offsetAt(position));
+    return at && { start: doc.positionAt(at.start), end: doc.positionAt(at.end) };
+  };
+  /** Renames it here, in the modules this one includes or imports, and in
+   * the workspace's stylesheets that include or import it. */
+  async function renameDeclared(doc: TextDocument, position: { line: number; character: number }, newName: string) {
+    const read = reader();
+    const all = new Map<string, Loaded>();
+    for (const uri of [doc.uri, ...(await includersOf(doc.uri, await stylesheets(true), read, true))]) {
+      const text = uri === doc.uri ? doc.getText() : await read(uri);
+      if (text === undefined) continue;
+      for (const m of await load(uri, text, read, xslModule)) if (!all.has(m.uri)) all.set(m.uri, m);
+    }
+    const here = all.get(doc.uri)!;
+    try {
+      const changes: Record<string, Array<{ range: ReturnType<typeof range>; newText: string }>> = {};
+      const local = newName.trim().replace(/^\$/, "");
+      for (const e of renameEdits(here, doc.offsetAt(position), [...all.values()], local)) {
+        (changes[e.uri] ??= []).push({ range: range(all.get(e.uri)!.text, e.start, e.end), newText: local.slice(local.indexOf(":") + 1) });
+      }
+      return { changes };
+    } catch (e) {
+      if (e instanceof RenameError) return new ResponseError(ErrorCodes.InvalidRequest, e.message);
+      throw e;
+    }
+  }
   connection.onPrepareRename(
     (params) =>
       namesAt(params.textDocument.uri, params.position)?.find((r) => r.start.line === params.position.line && r.start.character <= params.position.character && params.position.character <= r.end.character) ??
+      declaredNameAt(params.textDocument.uri, params.position) ??
       idRanges(params.textDocument.uri, params.position)?.at ??
       null,
   );
   connection.onRenameRequest((params) => {
     const ranges = namesAt(params.textDocument.uri, params.position);
+    const code = documents.get(params.textDocument.uri);
+    if (code && !ranges && declaredNameAt(code.uri, params.position)) return renameDeclared(code, params.position, params.newName);
     const ids = ranges ? undefined : idRanges(params.textDocument.uri, params.position);
     const all = ranges ?? (ids ? [...ids.declarations, ...ids.uses] : undefined);
     if (!all) return null;
