@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2
+
+- The extension's page says what it does for XSLT: the README has a
+  section on writing stylesheets, and the **Features** tab lists XSL
+  among the languages.
+
 ## 0.9.1
 
 - `collection()` and `uri-collection()` work in transformations, the
