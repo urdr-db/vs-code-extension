@@ -1,8 +1,9 @@
-// Which stylesheets include or import another. Read from the xsl:include
-// and xsl:import tags alone, as there may be many stylesheets to look
+// Which stylesheets include or import another, and which queries import a
+// module. Read from the xsl:include and xsl:import tags alone, as there may be many stylesheets to look
 // through; those found are then read in full.
 import type { CoreProblem } from "./core.ts";
 import type { Reader } from "./converse.ts";
+import { xqueryModule } from "./xquery-symbols.ts";
 
 const HREF = /<(?:[\w.-]+:)?(?:include|import)\s[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 
@@ -14,15 +15,22 @@ function imports(uri: string, text: string): string[] {
   });
 }
 
+/** The modules the XQuery module `text` at `uri` imports. */
+export function queryImports(uri: string, text: string): string[] {
+  if (!/\bimport\s+module\b/.test(text)) return [];
+  return xqueryModule(text).imports.flatMap((href) => (URL.canParse(href, uri) ? [new URL(href, uri).href] : []));
+}
+
 /** Those of `stylesheets` that include or import `uri`, directly or
  * through others. With `related`, also those that share a module with
- * one of them or with `uri`: a name may be used across them. */
-export async function includersOf(uri: string, stylesheets: string[], read: Reader, related = false): Promise<string[]> {
+ * one of them or with `uri`: a name may be used across them.
+ * `importsOf` reads what a module names; `queryImports` for XQuery. */
+export async function includersOf(uri: string, stylesheets: string[], read: Reader, related = false, importsOf = imports): Promise<string[]> {
   const uses = new Map<string, string[]>();
   await Promise.all(
     [...new Set([...stylesheets, uri])].map(async (u) => {
       const text = await read(u).catch(() => undefined);
-      if (text !== undefined) uses.set(u, imports(u, text));
+      if (text !== undefined) uses.set(u, importsOf(u, text));
     }),
   );
   const found = new Set<string>([uri]);

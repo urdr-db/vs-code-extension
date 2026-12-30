@@ -24,12 +24,13 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 import { builtins, check, outline, validate, type Kind } from "./core.ts";
 import { suggestQuery } from "./xquery-complete.ts";
 import { suggestXslt } from "./xsl-complete.ts";
+import { hoverQuery, querySignature } from "./xquery-hover.ts";
 import { hoverXslt, signatureHelp } from "./xsl-hover.ts";
 import { undefinedNames, unusedNames, type LintProblem } from "./xsl-lint.ts";
 import { xslFixes } from "./xsl-fixes.ts";
-import { RenameError, renameEdits, renameRange } from "./xsl-rename.ts";
+import { RenameError, renameEdits, renameRange, XQUERY, XSLT } from "./xsl-rename.ts";
 import { nameTests, readNamespaces, unknownNames, type Inputs } from "./xpath-names.ts";
-import { includersOf, problemsInUse } from "./includers.ts";
+import { includersOf, problemsInUse, queryImports } from "./includers.ts";
 import { encodeTokens, textTemplateTokens, TOKEN_TYPES } from "./xpath-tokens.ts";
 import { prefetchModules } from "./prefetch.ts";
 import { readDocs, type Docs } from "./docs.ts";
@@ -255,6 +256,12 @@ export function serve(connection: Connection, platform: Platform): void {
     }
     const open = documents.all().filter((d) => kindOf(d) === "xslt").map((d) => d.uri);
     return listed.uris.then((uris) => [...new Set([...open, ...uris])]);
+  }
+
+  /** The workspace's XQuery files, and those open. */
+  async function queries(): Promise<string[]> {
+    const uris = await connection.sendRequest<string[]>("urdr/queries").catch(() => []);
+    return [...new Set([...documents.all().filter((d) => kindOf(d) === "xquery").map((d) => d.uri), ...uris])];
   }
 
   async function xmlDiagnostics(uri: string, text: string, read: ReturnType<typeof makeReader>): Promise<Diagnostic[]> {
@@ -541,6 +548,11 @@ export function serve(connection: Connection, platform: Platform): void {
       const h = modules && hoverXslt(modules, doc.offsetAt(params.position), schema, builtins(), read.map((o) => o.outline), docs, inputs);
       return h ? { contents: { kind: MarkupKind.Markdown, value: h.markdown }, range: { start: doc.positionAt(h.start), end: doc.positionAt(h.end) } } : null;
     }
+    if (doc && kindOf(doc) === "xquery") {
+      const modules = await modulesOf(doc, false);
+      const h = modules && hoverQuery(modules, doc.offsetAt(params.position), builtins());
+      return h ? { contents: { kind: MarkupKind.Markdown, value: h.markdown }, range: { start: doc.positionAt(h.start), end: doc.positionAt(h.end) } } : null;
+    }
     if (!doc || kindOf(doc) !== "xml") return null;
     const index = await indexFor(doc).catch(() => undefined);
     if (!index) return null;
@@ -552,12 +564,13 @@ export function serve(connection: Connection, platform: Platform): void {
     };
   });
 
-  // In stylesheets, the arguments of the function or template called.
+  // In stylesheets and queries, the arguments of the function or template
+  // called.
   connection.onSignatureHelp(async (params) => {
     const doc = documents.get(params.textDocument.uri);
-    if (!doc || kindOf(doc) !== "xslt") return null;
+    if (!doc || !parserFor(doc)) return null;
     const modules = await modulesOf(doc, false);
-    const help = modules && signatureHelp(modules, doc.offsetAt(params.position), builtins());
+    const help = modules && (kindOf(doc) === "xquery" ? querySignature : signatureHelp)(modules, doc.offsetAt(params.position), builtins());
     if (!help) return null;
     return {
       ...help,
@@ -600,29 +613,33 @@ export function serve(connection: Connection, platform: Platform): void {
       uses: l.pointers.filter((p) => !p.document && p.id === at.id).map(toRange),
     };
   };
-  /** What a stylesheet declares, or a use of it. */
+  /** What a stylesheet or query declares, or a use of it. */
   const declaredNameAt = (uri: string, position: { line: number; character: number }) => {
     const doc = documents.get(uri);
-    if (!doc || kindOf(doc) !== "xslt") return undefined;
+    const parse = doc && parserFor(doc);
+    if (!parse) return undefined;
     const text = doc.getText();
-    const at = renameRange({ uri, text, module: xslModule(text) }, doc.offsetAt(position));
+    const at = renameRange({ uri, text, module: parse(text) }, doc.offsetAt(position));
     return at && { start: doc.positionAt(at.start), end: doc.positionAt(at.end) };
   };
   /** Renames it here, in the modules this one includes or imports, and in
-   * the workspace's stylesheets that include or import it. */
+   * the workspace's stylesheets or queries that include or import it. */
   async function renameDeclared(doc: TextDocument, position: { line: number; character: number }, newName: string) {
     const read = reader();
+    const query = kindOf(doc) === "xquery";
+    const language = query ? XQUERY : XSLT;
     const all = new Map<string, Loaded>();
-    for (const uri of [doc.uri, ...(await includersOf(doc.uri, await stylesheets(true), read, true))]) {
+    const users = query ? includersOf(doc.uri, await queries(), read, true, queryImports) : includersOf(doc.uri, await stylesheets(true), read, true);
+    for (const uri of [doc.uri, ...(await users)]) {
       const text = uri === doc.uri ? doc.getText() : await read(uri);
       if (text === undefined) continue;
-      for (const m of await load(uri, text, read, xslModule)) if (!all.has(m.uri)) all.set(m.uri, m);
+      for (const m of await load(uri, text, read, language.parse)) if (!all.has(m.uri)) all.set(m.uri, m);
     }
     const here = all.get(doc.uri)!;
     try {
       const changes: Record<string, Array<{ range: ReturnType<typeof range>; newText: string }>> = {};
       const local = newName.trim().replace(/^\$/, "");
-      for (const e of renameEdits(here, doc.offsetAt(position), [...all.values()], local)) {
+      for (const e of renameEdits(here, doc.offsetAt(position), [...all.values()], local, language)) {
         (changes[e.uri] ??= []).push({ range: range(all.get(e.uri)!.text, e.start, e.end), newText: local.slice(local.indexOf(":") + 1) });
       }
       return { changes };

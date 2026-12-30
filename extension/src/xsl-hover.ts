@@ -19,29 +19,29 @@ export interface Hover {
 
 const FN = "http://www.w3.org/2005/xpath-functions";
 
-const code = (s: string) => `\`\`\`xquery\n${s}\n\`\`\``;
-const parameter = (p: Parameter) => `$${p.label}${p.type ? ` as ${p.type}` : ""}`;
-const functionName = (d: Declaration) => d.label.replace(/#\d+$/, "");
-const signature = (name: string, parameters: string[], result?: string) => `${name}(${parameters.join(", ")})${result ? ` as ${result}` : ""}`;
-/** Text from a stylesheet, which must not be read as Markdown. */
-const plain = (s: string) => s.replace(/[\\`*_{}[\]()#+!|<>~]/g, "\\$&");
+export const code = (s: string) => `\`\`\`xquery\n${s}\n\`\`\``;
+export const parameter = (p: Parameter) => `$${p.label}${p.type ? ` as ${p.type}` : ""}`;
+export const functionName = (d: Declaration) => d.label.replace(/#\d+$/, "");
+export const signature = (name: string, parameters: string[], result?: string) => `${name}(${parameters.join(", ")})${result ? ` as ${result}` : ""}`;
+/** Text from a module, which must not be read as Markdown. */
+export const plain = (s: string) => s.replace(/[\\`*_{}[\]()#+!|<>~]/g, "\\$&");
 
 /** The built-in function `name` in `namespace` (of XPath, or added by
  * XSLT), with the name to show. */
-function builtin(namespace: string, name: string, builtins: readonly Builtin[]): { shown: string; doc: FunctionDoc } | undefined {
+export function builtin(namespace: string, name: string, builtins: readonly Builtin[]): { shown: string; doc: FunctionDoc } | undefined {
   if (namespace === FN && xsltFunction(name)) return { shown: name, doc: xsltFunction(name)! };
   const f = builtins.find((b) => b.namespace === namespace && b.name === name);
   return f && { shown: f.prefix === "fn" ? name : `${f.prefix}:${name}`, doc: builtinDoc(f) };
 }
 
-function describeBuiltin(f: { shown: string; doc: FunctionDoc }): string {
+export function describeBuiltin(f: { shown: string; doc: FunctionDoc }): string {
   const parts = [code(f.doc.signatures.map((s) => signature(f.shown, s.parameters, s.result)).join("\n"))];
   if (f.doc.summary) parts.push(plain(f.doc.summary));
   if (f.doc.link) parts.push(`[Specification](${f.doc.link})`);
   return parts.join("\n\n");
 }
 
-const split = (name: string): [string, string] => {
+export const split = (name: string): [string, string] => {
   const m = /^Q\{([^}]*)\}(.*)$/.exec(name);
   return m ? [m[1]!, m[2]!] : ["", name];
 };
@@ -145,18 +145,31 @@ export interface SignatureHelp {
   activeParameter: number;
 }
 
+/** The help for the argument the cursor is in, from 0: the shortest
+ * form that has it. */
+export function pick(signatures: SignatureHelp["signatures"], argument: number): SignatureHelp | undefined {
+  if (!signatures.length) return undefined;
+  const fits = signatures.findIndex((s) => s.parameters.length > argument || s.parameters.at(-1) === "...");
+  const activeSignature = fits < 0 ? signatures.length - 1 : fits;
+  const count = signatures[activeSignature]!.parameters.length;
+  return { signatures, activeSignature, activeParameter: signatures[activeSignature]!.parameters.at(-1) === "..." ? Math.min(argument, count - 1) : argument };
+}
+
+/** The forms of a built-in function, and of those a module declares. */
+export const builtinForms = (f: { shown: string; doc: FunctionDoc }): SignatureHelp["signatures"] =>
+  f.doc.signatures.map((s) => ({ label: signature(f.shown, s.parameters, s.result), parameters: s.parameters, documentation: f.doc.summary }));
+export const declaredForms = (functions: Declaration[]): SignatureHelp["signatures"] =>
+  [...functions]
+    .sort((a, b) => a.arity! - b.arity!)
+    .map((d) => {
+      const parameters = (d.params ?? []).map(parameter);
+      return { label: signature(functionName(d), parameters, d.type), parameters, documentation: d.doc };
+    });
+
 /** The arguments of the function or template being called at `offset`. */
 export function signatureHelp(modules: Loaded[], offset: number, builtins: readonly Builtin[]): SignatureHelp | undefined {
   const here = modules[0];
   if (!here) return undefined;
-  const pick = (signatures: SignatureHelp["signatures"], argument: number): SignatureHelp | undefined => {
-    if (!signatures.length) return undefined;
-    // The shortest form that has the argument the cursor is in.
-    const fits = signatures.findIndex((s) => s.parameters.length > argument || s.parameters.at(-1) === "...");
-    const activeSignature = fits < 0 ? signatures.length - 1 : fits;
-    const count = signatures[activeSignature]!.parameters.length;
-    return { signatures, activeSignature, activeParameter: signatures[activeSignature]!.parameters.at(-1) === "..." ? Math.min(argument, count - 1) : argument };
-  };
   const expr = expressionBefore(here, offset);
   const call = expr === undefined ? undefined : openCall(expr);
   if (call) {
@@ -164,21 +177,10 @@ export function signatureHelp(modules: Loaded[], offset: number, builtins: reado
     const place = scope.place;
     const ns = place.kind === "value" ? place.element.scope : scope.open[scope.open.length - 1]?.scope;
     const name = expand(call.qname, (p) => ns?.get(p), FN);
-    const declared = modules
-      .flatMap((m) => m.module.declarations)
-      .filter((d) => d.kind === "function" && d.name === name)
-      .sort((a, b) => a.arity! - b.arity!);
-    if (declared.length) {
-      return pick(
-        declared.map((d) => {
-          const parameters = (d.params ?? []).map(parameter);
-          return { label: signature(functionName(d), parameters, d.type), parameters, documentation: d.doc };
-        }),
-        call.argument,
-      );
-    }
+    const declared = modules.flatMap((m) => m.module.declarations).filter((d) => d.kind === "function" && d.name === name);
+    if (declared.length) return pick(declaredForms(declared), call.argument);
     const f = builtin(...split(name), builtins);
-    return f && pick(f.doc.signatures.map((s) => ({ label: signature(f.shown, s.parameters, s.result), parameters: s.parameters, documentation: f.doc.summary })), call.argument);
+    return f && pick(builtinForms(f), call.argument);
   }
   const called = calledTemplate(here.text, offset);
   if (!called) return undefined;

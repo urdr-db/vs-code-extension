@@ -263,15 +263,25 @@ adds the duplicate and missing ids to a TEI document's problems. Going to
 
 `extension/src/xsl-symbols.ts` and `extension/src/xquery-symbols.ts`
 read what a module declares (with where each local variable can be
-used) and what names it uses: for XSLT from the same tag scan, in the
-attributes that hold XPath and in attribute and text value templates;
-for XQuery from the text with strings and comments blanked out. Both
-scan expressions with the same small tokenizer (`scanExpression` in
-`extension/src/code-nav.ts`). `code-nav.ts` follows `xsl:include`,
-`xsl:import` and `import module … at` through the reader, and resolves a
-use to its declaration: a local variable in scope first, then a global,
-and a function by name and number of arguments. The server answers
-definition, references and document symbols from it.
+used) and what names it uses. For XSLT they come from the same tag scan,
+in the attributes that hold XPath and in attribute and text value
+templates, with the small tokenizer `scanExpression` in
+`extension/src/code-nav.ts`. For XQuery, `xquery-tokens.ts` splits the
+text into tokens, in which the text of direct constructors, strings and
+comments is no code but the `{…}` in it is, and `xquery-symbols.ts` is a
+small parser over them: it knows the forms that bind variables (`for`,
+`let`, `some`, `typeswitch`, windows, inline functions and so on) and
+passes over the rest, so half-typed text can be read. `code-nav.ts`
+follows `xsl:include`, `xsl:import` and `import module … at` through the
+reader, and resolves a use to its declaration: a local variable in scope
+first, then a global, and a function by name and number of arguments.
+The server answers definition, references and document symbols from it.
+
+For queries, `xquery-hover.ts` answers hovers and argument hints from
+the same reading, and `xsl-rename.ts` renames in both languages
+(`XSLT`, `XQUERY`); the queries that import a module are found by
+`includers.ts` with `queryImports`, among those the client lists
+(`urdr/queries`).
 
 For stylesheets, more is built on the same reading:
 

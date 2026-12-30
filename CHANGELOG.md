@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- XQuery: pointing at a function or variable says what it is: its
+  arguments and types, what it does, where it is declared, and what an
+  xqDoc comment (`(:~ … :)`) before it says.
+- XQuery: while a call is typed, a box shows its arguments.
+- XQuery: **Rename Symbol** (`F2`) renames a variable or function
+  everywhere, also in the workspace's queries that import the module. A
+  rename that would change what the query does is refused, with the
+  reason.
+- XQuery: **Go to Definition** and **Find All References** know exactly
+  where each variable can be used, and are no longer misled by an
+  apostrophe in an element's text, as in `<p>Don't {$x}</p>`.
+- The engine's own functions (`ft:`, `validate:`, `xpath:`, `file:`) are
+  explained too.
+
 ## 0.9.3
 
 - A stylesheet that others include no longer gets an error for a
