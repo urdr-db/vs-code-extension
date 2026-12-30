@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.1
 
 - `collection()` and `uri-collection()` work in transformations, the
   preview and **Evaluate XPath**: they read a folder of the project, as in
@@ -8,6 +8,7 @@
   when a file in the folder changes.
 - Relative addresses in **Evaluate XPath**, as in `doc('b.xml')`, are
   relative to the document. They could not be read before.
+- The extension's page has a new splash image.
 
 ## 0.9.0
 
