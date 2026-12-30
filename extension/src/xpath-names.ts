@@ -6,7 +6,7 @@
 // offer, as documents and schemas differ.
 import { expand, type Expression, type Loaded } from "./code-nav.ts";
 import { documentOutline } from "./document-outline.ts";
-import { distance } from "./fixes.ts";
+import { slip } from "./fixes.ts";
 import { TEI_NS, XHTML_NS } from "./output-schemas.ts";
 import type { Index, Name, OutlineElement } from "./suggest.ts";
 import { xpathTokens } from "./xpath-tokens.ts";
@@ -300,22 +300,6 @@ export interface UnknownName {
   message: string;
   /** Another name so close that this one is likely a slip. */
   close?: string;
-}
-
-const letters = (s: string) => [...s.toLowerCase()].sort().join("");
-
-/** The name among `names` that `name` is likely a slip for: the same but
- * for case, or with a letter or two more, less or different. */
-function slip(name: string, names: Iterable<string>): string | undefined {
-  let best: string | undefined;
-  let least = name.length < 4 ? 0 : name.length < 8 ? 1 : 2;
-  for (const n of names) {
-    if (Math.abs(n.length - name.length) > least) continue;
-    // Two letters swapped are one slip.
-    const d = letters(n) === letters(name) ? Math.min(1, distance(name, n)) : distance(name, n);
-    if (d < least || (d === least && best === undefined)) (best = n), (least = d);
-  }
-  return best;
 }
 
 const schemaName = (namespace: string) => (namespace === TEI_NS ? "The TEI schema" : namespace === XHTML_NS ? "The HTML schema" : "The schema for its namespace");
