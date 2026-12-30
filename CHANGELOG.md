@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3
+
+- A stylesheet that others include no longer gets an error for a
+  template, attribute set or character map that they declare. Errors that
+  this one hid are shown.
+
 ## 0.9.2
 
 - The extension's page says what it does for XSLT: the README has a

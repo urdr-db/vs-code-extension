@@ -292,6 +292,10 @@ For stylesheets, more is built on the same reading:
   packages, imported schemas, extension elements, `use-when`, function
   namespaces the stylesheet declares nothing in, and names an including
   stylesheet declares.
+- The engine checks a module as a stylesheet of its own, so it calls a
+  template, attribute set or character map that the including stylesheet
+  declares an error. `problemsInUse` (`includers.ts`) then checks the
+  stylesheets that include the module, and shows what they say of it.
 
 ## Colours
 

@@ -1,6 +1,7 @@
 // Which stylesheets include or import another. Read from the xsl:include
 // and xsl:import tags alone, as there may be many stylesheets to look
 // through; those found are then read in full.
+import type { CoreProblem } from "./core.ts";
 import type { Reader } from "./converse.ts";
 
 const HREF = /<(?:[\w.-]+:)?(?:include|import)\s[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
@@ -34,4 +35,34 @@ export async function includersOf(uri: string, stylesheets: string[], read: Read
   }
   found.delete(uri);
   return [...found].filter((u) => uses.has(u));
+}
+
+/** What the engine says of a name declared in none of the modules it was
+ * given: a template, an attribute set, a character map. */
+const UNDECLARED = new Set(["XTSE0650", "XTSE0710", "XTSE1590"]);
+
+/** The problems of a module that others include, from those of the module
+ * checked `alone`. A name it lacks may be declared by a stylesheet that
+ * includes it, so then those are checked instead, one by one: `includers`
+ * checks each. The engine stops at the first error, so theirs may also be
+ * a later one in this module. `own` are the addresses of the module and
+ * of what it includes itself. */
+export async function problemsInUse(uri: string, own: ReadonlySet<string>, alone: CoreProblem[], includers: () => Promise<Array<() => Promise<CoreProblem[]>>>): Promise<CoreProblem[]> {
+  if (!alone.some((p) => UNDECLARED.has(p.code))) return alone;
+  const key = (p: CoreProblem) => `${p.code} ${p.uri ?? uri} ${p.line}:${p.column}`;
+  const same = new Set(alone.map(key));
+  const all = await includers();
+  if (!all.length) return alone;
+  let later: CoreProblem[] | undefined;
+  let repeated = true;
+  for (const check of all) {
+    const found = await check();
+    if (!found.length) return [];
+    const here = found.filter((p) => p.uri !== null && own.has(p.uri)).map((p) => (p.uri === uri ? { ...p, uri: null } : p));
+    if (here.some((p) => same.has(key(p)))) continue;
+    // This one declares the name, or stops at an error of its own.
+    repeated = false;
+    if (here.length) later ??= here;
+  }
+  return repeated ? alone : (later ?? []);
 }
