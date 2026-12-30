@@ -289,6 +289,22 @@ sites, with the `Access-Control-Allow-Origin: *` and
 the preview names a stylesheet that could not be read. Other results are
 shown as text.
 
+A stylesheet can read a whole folder:
+
+```xml
+<xsl:for-each select="collection('letters?select=*.xml;recurse=yes')">
+```
+
+`select` is a pattern for the files' names (`*.xml` when you leave it
+out), and `recurse=yes` goes into the folders in the folder. The address
+is relative to the stylesheet. `uri-collection()` takes the same, and
+gives the files' addresses without reading them, for `doc()`,
+`json-doc()` or `unparsed-text()`. Only folders in the open workspace,
+or in the folders of the stylesheet and the document, can be read, so
+that a stylesheet can't look around your computer. Links to files and
+folders are left out. The preview updates when a file in the folder
+changes.
+
 Scripts in the result don't run unless you allow them. When a page has
 scripts, the bar on top says so. To run them in one preview, choose
 **Allow Scripts in This Preview** from the preview's menu (…); they stay
@@ -351,7 +367,8 @@ output. `xsl:message` output goes to the **Urðr-XML: XSLT** output panel.
   that let browser pages read them (CORS). For an `http` address the
   extension tries `https` first. Files in the workspace always work.
   When a download fails, the problem says why.
-- `collection()` and `uri-collection()` aren't available in transformations.
+- In transformations, `collection()` and `uri-collection()` read folders
+  of the project only, and there is no default collection.
 
 ## Reporting problems
 

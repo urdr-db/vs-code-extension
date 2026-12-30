@@ -146,7 +146,7 @@ export class Transformer {
       // Out of rounds with files still wanted: say so, rather than show an
       // empty result.
       if (!answer.results.length && !answer.problems.length && answer.needed.length) {
-        return problem(`The transformation stopped while it still needed ${answer.needed.join(", ")}.`, answer.needed[0]);
+        return problem(`The transformation stopped while it still needed ${answer.needed.slice(0, 3).join(", ")}${answer.needed.length > 3 ? ` and ${answer.needed.length - 3} more files` : ""}.`, answer.needed[0]);
       }
       return answer;
     } catch (e) {

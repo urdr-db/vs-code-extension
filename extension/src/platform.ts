@@ -2,6 +2,8 @@
 // runs it in Node (node.ts); VS Code for the Web runs it in a web worker
 // (web.ts). Everything else is the same in both.
 
+import type { FolderEntry } from "./folders.ts";
+
 /** Texts kept between sessions, by name. */
 export interface Store {
   get(key: string): Promise<string | undefined>;
@@ -29,6 +31,12 @@ export interface Platform {
   init(options: Record<string, unknown>): Promise<void>;
   /** Reads a file that is not open in an editor and not on the web. */
   readFile(uri: string): Promise<string | undefined>;
+  /** What is in the folder `uri`, which ends in `/`; a link is neither a
+   * file nor a folder. */
+  listFolder(uri: string): Promise<FolderEntry[] | undefined>;
+  /** Where the folder `uri` really is, links resolved, ending in `/`, to
+   * compare with another; none when there is no such folder. */
+  realFolder(uri: string): Promise<string | undefined>;
   /** Whether `uri` is one of the extension's own files, which are read
    * with `readFile` even when it is a web address. */
   own(uri: string): boolean;

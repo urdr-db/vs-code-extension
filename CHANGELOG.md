@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `collection()` and `uri-collection()` work in transformations, the
+  preview and **Evaluate XPath**: they read a folder of the project, as in
+  `collection('letters?select=*.xml;recurse=yes')`. The preview updates
+  when a file in the folder changes.
+- Relative addresses in **Evaluate XPath**, as in `doc('b.xml')`, are
+  relative to the document. They could not be read before.
+
 ## 0.9.0
 
 More help in XSLT stylesheets:

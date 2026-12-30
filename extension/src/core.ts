@@ -1,6 +1,7 @@
 // The Rust core, compiled to WebAssembly, and the checks it runs.
 import { initSync, validateDocument, checkQuery, checkExpression, checkStylesheet, schemaOutline, transformXslt, builtinFunctions } from "../wasm/urdr_vscode_core.js";
 import { converse, type Reader } from "./converse.ts";
+import type { FolderRead } from "./folders.ts";
 import type { SchemaHint } from "./hints.ts";
 import type { Outline } from "./suggest.ts";
 import type { Builtin } from "./xquery-complete.ts";
@@ -123,6 +124,8 @@ export interface TransformAnswer {
   messages: string[];
   problems: CoreProblem[];
   needed: string[];
+  /** The folders it read as collections, which the server adds. */
+  folders?: FolderRead[];
 }
 
 /** Runs one round of a transformation. Slow stylesheets block the

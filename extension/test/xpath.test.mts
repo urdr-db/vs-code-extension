@@ -18,7 +18,7 @@ const text = readFileSync(file, "utf8");
 
 async function evaluate(t: Transformer, expression: string): Promise<XPathAnswer & { problems: string[] }> {
   const stylesheet = "urdr-xpath:test.xsl";
-  const xsl = xpathStylesheet(expression, text);
+  const xsl = xpathStylesheet(expression, text, source);
   const answer = await t.transform({ stylesheet, source }, async (u) => (u === stylesheet ? xsl : u === source ? text : undefined), 30_000);
   const problems = answer.problems.map((p) => p.message);
   return problems.length ? { count: 0, items: [], problems } : { ...(JSON.parse(answer.results[0]!.text) as XPathAnswer), problems };
@@ -41,6 +41,9 @@ test("evaluates XPath on a TEI document, with TEI as the default namespace", asy
     const at = locate(text, locatablePath(p.items[2]!.path!))!;
     assert.match(text.slice(at.start), /^p>William/);
 
+    // Addresses are relative to the document.
+    const self = await evaluate(t, "doc('letter.xml') is /");
+    assert.deepEqual([self.problems, self.count], [[], 1]);
     const attr = await evaluate(t, "//name/@type");
     assert.deepEqual(attr.items.map((i) => [i.kind, i.text]), [["attribute", "place"]]);
     assert.match(text.slice(locate(text, attr.items[0]!.path!)!.start), /^type/);

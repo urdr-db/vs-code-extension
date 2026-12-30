@@ -178,3 +178,120 @@ fn json_in_and_out() {
     let bad: serde_json::Value = serde_json::from_str(&transform_json("{}")).unwrap();
     assert_eq!(bad["problems"][0]["code"], "REQUEST");
 }
+
+/// A stylesheet that writes `expression`, beside the folder `d`, whose
+/// files are given as the extension gives them.
+fn over_folder(expression: &str, listings: &[(&str, &str)]) -> Result<String, (String, String)> {
+    let mut request = TransformRequest {
+        stylesheet: "vscode-vfs://github/o/r/main.xsl".to_owned(),
+        stylesheet_text: format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3.0">
+              <xsl:output method="text"/>
+              <xsl:template name="xsl:initial-template"><xsl:value-of select="{expression}"/></xsl:template>
+            </xsl:stylesheet>"#
+        ),
+        files: listings
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect(),
+        ..TransformRequest::default()
+    };
+    // The folder first, then all its files at once.
+    for _ in 0..2 {
+        let needed = transform(&request).answer.needed;
+        for n in needed {
+            assert!(
+                !n.starts_with("urdr-folder:"),
+                "{n} is not among the listings"
+            );
+            let name = n.rsplit('/').next().unwrap().to_owned();
+            request.files.insert(n, format!("<x>{name}</x>"));
+        }
+    }
+    let answer = transform(&request);
+    match answer.answer.problems.first() {
+        Some(p) => Err((p.code.clone(), p.message.clone())),
+        None => Ok(answer.results[0].text.clone()),
+    }
+}
+
+#[test]
+fn a_folder_is_a_collection_of_its_files() {
+    let d = "vscode-vfs://github/o/r/d";
+    let files = format!(
+        r#"{{"files": [["a b.xml", "{d}/a%20b.xml"], ["c.json", "{d}/c.json"], ["z.xml", "{d}/z.xml"]]}}"#
+    );
+    let tree = format!(r#"{{"files": [["a b.xml", "{d}/a%20b.xml"], ["c.xml", "{d}/s/c.xml"]]}}"#);
+    let listings = [
+        (
+            "urdr-folder:files:vscode-vfs://github/o/r/d",
+            files.as_str(),
+        ),
+        ("urdr-folder:tree:vscode-vfs://github/o/r/d", tree.as_str()),
+        (
+            "urdr-folder:files:vscode-vfs://github/o/r/no",
+            r#"{"error": "there is no such folder"}"#,
+        ),
+    ];
+    let run = |e: &str| over_folder(e, &listings);
+    assert_eq!(run("collection('d')/x").unwrap(), "a%20b.xml z.xml");
+    assert_eq!(run("collection('d?select=z*')/x").unwrap(), "z.xml");
+    assert_eq!(
+        run("collection('d?recurse=yes;select=*.xml')/x").unwrap(),
+        "a%20b.xml c.xml"
+    );
+    assert_eq!(run("count(collection('d?select=none'))").unwrap(), "0");
+    // The document that doc() gives.
+    assert_eq!(
+        run("collection('d?select=z.xml') is doc('d/z.xml')").unwrap(),
+        "true"
+    );
+    // Any file has an address; none is read for it.
+    assert_eq!(
+        run("uri-collection('d?select=*.json')").unwrap(),
+        format!("{d}/c.json")
+    );
+    for (expression, code, message) in [
+        (
+            "collection('no')",
+            "FODC0002",
+            "vscode-vfs://github/o/r/no: there is no such folder",
+        ),
+        ("collection()", "FODC0002", "no default collection"),
+        (
+            "collection('https://example.org/d')",
+            "FODC0002",
+            "on the web",
+        ),
+        (
+            "collection('d?on-error=ignore')",
+            "FODC0004",
+            "r/d?on-error=ignore' is not a folder",
+        ),
+        ("collection('d#x')", "FODC0004", "fragment"),
+    ] {
+        let (c, m) = run(expression).unwrap_err();
+        assert_eq!(c, code, "{expression}");
+        assert!(m.contains(message), "{expression}: {m}");
+    }
+}
+
+#[test]
+fn a_folder_and_then_all_its_files_are_asked_for() {
+    let mut request = TransformRequest {
+        stylesheet: "file:///e/a.xsl".to_owned(),
+        stylesheet_text: r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3.0"><xsl:template name="xsl:initial-template"><xsl:copy-of select="collection('d/')"/></xsl:template></xsl:stylesheet>"#.to_owned(),
+        ..TransformRequest::default()
+    };
+    let answer = transform(&request);
+    assert_eq!(answer.answer.needed, ["urdr-folder:files:file:///e/d/"]);
+    assert!(answer.answer.problems.is_empty());
+    request.files.insert(
+        "urdr-folder:files:file:///e/d/".to_owned(),
+        r#"{"files": [["1.xml", "file:///e/d/1.xml"], ["2.xml", "file:///e/d/2.xml"]]}"#.to_owned(),
+    );
+    assert_eq!(
+        transform(&request).answer.needed,
+        ["file:///e/d/1.xml", "file:///e/d/2.xml"]
+    );
+}
