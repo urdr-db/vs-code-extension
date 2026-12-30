@@ -38,6 +38,7 @@ test("the server's start options can be posted to a web worker", () => {
     transformTimeout: 60,
     oddSource: "odd/project.odd",
     outputSchemas: { "http://www.tei-c.org/ns/1.0": "schemas/tei_all.rng", "urn:x": "x.rng" },
+    inputSchemas: {},
     extensionUri: "https://example.test/ext/",
   });
 });

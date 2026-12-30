@@ -27,6 +27,7 @@ import { suggestXslt } from "./xsl-complete.ts";
 import { hoverXslt, signatureHelp } from "./xsl-hover.ts";
 import { undefinedNames, unusedNames } from "./xsl-lint.ts";
 import { RenameError, renameEdits, renameRange } from "./xsl-rename.ts";
+import { nameTests, readNamespaces, unknownNames, type Inputs } from "./xpath-names.ts";
 import { includersOf } from "./includers.ts";
 import { encodeTokens, textTemplateTokens, TOKEN_TYPES } from "./xpath-tokens.ts";
 import { prefetchModules } from "./prefetch.ts";
@@ -48,7 +49,7 @@ import { byteToIndex, indexToPosition, lineColumnToIndex, wordEnd } from "./posi
 import { explain, makeReader, type Settings } from "./reader.ts";
 import { Transformer, type TransformParams } from "./transforms.ts";
 import { ODD_RNG, OddCompiler, oddReader, rewriteOddModels } from "./odd.ts";
-import { normalizeOutline, outputSchemas, type OutputSchema } from "./output-schemas.ts";
+import { inputSchemas, normalizeOutline, outputSchemas, type OutputSchema } from "./output-schemas.ts";
 import type { Platform } from "./platform.ts";
 
 /** Serves the client on `connection`. */
@@ -69,7 +70,7 @@ export function serve(connection: Connection, platform: Platform): void {
     return {
       capabilities: {
         textDocumentSync: TextDocumentSyncKind.Incremental,
-        completionProvider: { triggerCharacters: ["<", "/", " ", '"', "'", ":", "$", "{"] },
+        completionProvider: { triggerCharacters: ["<", "/", " ", '"', "'", ":", "$", "{", "@", "["] },
         hoverProvider: true,
         renameProvider: { prepareProvider: true },
         definitionProvider: true,
@@ -97,6 +98,7 @@ export function serve(connection: Connection, platform: Platform): void {
         transformTimeout: (u["transform"] as { timeout?: number } | undefined)?.timeout ?? settings.transformTimeout,
         oddSource: (u["odd"] as { source?: string } | undefined)?.source ?? settings.oddSource,
         outputSchemas: (u["xslt"] as { outputSchemas?: Record<string, string> } | undefined)?.outputSchemas ?? settings.outputSchemas,
+        inputSchemas: (u["xslt"] as { inputSchemas?: Record<string, string> } | undefined)?.inputSchemas ?? settings.inputSchemas,
       };
     }
     documents.all().forEach((d) => schedule(d, 0));
@@ -188,6 +190,11 @@ export function serve(connection: Connection, platform: Platform): void {
       // The engine's own word for the same mistake is enough.
       if (problems.some((q) => q.severity === DiagnosticSeverity.Error && q.code === p.code && q.range.start.line === at.start.line)) continue;
       problems.push({ range: at, severity: DiagnosticSeverity.Warning, code: p.code, source: "Urðr XSLT", message: p.message });
+    }
+    // Names in XPath that the documents' schema doesn't have.
+    const named = new Set(nameTests(modules[0]!).flatMap((t) => [t.name, ...(Array.isArray(t.parents) ? t.parents : [])].map((n) => n[0])));
+    for (const p of unknownNames(modules, await inputsOf(uri, named))) {
+      problems.push({ range: range(text, p.start, p.end), severity: DiagnosticSeverity.Warning, code: "unknown-name", source: "Urðr XSLT", message: p.message });
     }
     for (const p of unusedNames(modules[0]!)) {
       problems.push({ range: range(text, p.start, p.end), severity: DiagnosticSeverity.Hint, tags: [DiagnosticTag.Unnecessary], code: p.code, source: "Urðr XSLT", message: p.message });
@@ -310,6 +317,8 @@ export function serve(connection: Connection, platform: Platform): void {
   connection.onCompletion(async (params): Promise<CompletionItem[]> => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) return [];
+    // These begin a step in a stylesheet's XPath, and nothing elsewhere.
+    if (["@", "["].includes(params.context?.triggerCharacter ?? "") && kindOf(doc) !== "xslt") return [];
     if (kindOf(doc) === "xquery") return queryCompletion(doc, params.position, params.context?.triggerKind === 1);
     if (kindOf(doc) === "xslt") return stylesheetCompletion(doc, params.position);
     if (kindOf(doc) !== "xml") return [];
@@ -337,6 +346,8 @@ export function serve(connection: Connection, platform: Platform): void {
     function: CompletionItemKind.Function,
     variable: CompletionItemKind.Variable,
     prefix: CompletionItemKind.Module,
+    element: CompletionItemKind.Class,
+    attribute: CompletionItemKind.Property,
   } as const;
 
   /** In an XQuery file: keywords, functions and variables. */
@@ -370,13 +381,13 @@ export function serve(connection: Connection, platform: Platform): void {
     return xsltSchema;
   }
 
-  /** The setting's output schemas, with each path made an address: as
+  /** The output or input schemas of the settings, with each path made an address: as
    * it is when it has a scheme, else from the disk's root, else from the
    * workspace folder that holds `uri`. */
-  function outputMapping(uri: string): Record<string, string> {
+  function schemaMapping(uri: string, setting: Record<string, string> | undefined): Record<string, string> {
     const folder = folders.find((f) => uri.startsWith(f)) ?? folders[0] ?? new URL(".", uri).href;
     const out: Record<string, string> = {};
-    for (const [ns, where] of Object.entries(settings.outputSchemas ?? {})) {
+    for (const [ns, where] of Object.entries(setting ?? {})) {
       if (typeof where !== "string" || !where.trim()) continue;
       const w = where.trim().replace(/\\/g, "/");
       if (/^[a-z][\w+.-]+:/i.test(w)) out[ns] = w;
@@ -406,10 +417,19 @@ export function serve(connection: Connection, platform: Platform): void {
 
   /** The output schemas of a stylesheet, and what they document. */
   async function outputsOf(doc: TextDocument) {
-    const wanted = outputSchemas(doc.getText(), outputMapping(doc.uri), (file) => new URL(file, platform.schemas()).href);
+    const wanted = outputSchemas(doc.getText(), schemaMapping(doc.uri, settings.outputSchemas), (file) => new URL(file, platform.schemas()).href);
     const read = (await Promise.all(wanted.map(outputOutline))).filter((o) => o !== undefined);
     const docs: Docs | undefined = read.length ? { elements: new Map(read.flatMap((o) => [...o.docs.elements])), attributes: new Map(read.flatMap((o) => [...o.docs.attributes])) } : undefined;
     return { read, docs };
+  }
+
+  /** The schemas of the documents a stylesheet at `uri` reads, for the
+   * namespaces its XPath can name. */
+  async function inputsOf(uri: string, namespaces: Iterable<string>): Promise<Inputs> {
+    const mapping = { ...schemaMapping(uri, settings.outputSchemas), ...schemaMapping(uri, settings.inputSchemas) };
+    const wanted = inputSchemas(namespaces, mapping, (file) => new URL(file, platform.schemas()).href);
+    const read = await Promise.all(wanted.map(async (s) => [s.namespace, await outputOutline(s)] as const));
+    return new Map(read.flatMap(([ns, o]) => (o ? [[ns, new Index(o.outline, o.docs)] as const] : [])));
   }
 
   /** In a stylesheet: xsl: names, the literal result elements of its
@@ -420,9 +440,9 @@ export function serve(connection: Connection, platform: Platform): void {
     if (!modules) return [];
     const offset = doc.offsetAt(position);
     const schema = await xsltOutline();
-    const { read, docs } = await outputsOf(doc);
+    const [{ read, docs }, inputs] = await Promise.all([outputsOf(doc), inputsOf(doc.uri, readNamespaces(modules[0]!))]);
     const used = new Set(documentOutline(doc.getText()).elements.map((e) => `${e.name[0]}\u0000${e.name[1]}`));
-    return suggestXslt(modules, offset, schema, builtins(), read.map((o) => o.outline), docs).map((x, i) => {
+    return suggestXslt(modules, offset, schema, builtins(), read.map((o) => o.outline), docs, inputs).map((x, i) => {
       if (x.kind === "query") {
         const s = x.suggestion;
         return {
@@ -473,7 +493,8 @@ export function serve(connection: Connection, platform: Platform): void {
     const doc = documents.get(params.textDocument.uri);
     if (doc && kindOf(doc) === "xslt") {
       const [modules, schema, { read, docs }] = await Promise.all([modulesOf(doc, false), xsltOutline(), outputsOf(doc)]);
-      const h = modules && hoverXslt(modules, doc.offsetAt(params.position), schema, builtins(), read.map((o) => o.outline), docs);
+      const inputs = modules && (await inputsOf(doc.uri, readNamespaces(modules[0]!)));
+      const h = modules && hoverXslt(modules, doc.offsetAt(params.position), schema, builtins(), read.map((o) => o.outline), docs, inputs);
       return h ? { contents: { kind: MarkupKind.Markdown, value: h.markdown }, range: { start: doc.positionAt(h.start), end: doc.positionAt(h.end) } } : null;
     }
     if (!doc || kindOf(doc) !== "xml") return null;

@@ -139,6 +139,12 @@
           "default": {},
           "markdownDescription": "Schemas for the elements stylesheets write, by namespace (`\"\"` for no namespace), as a path (from the workspace folder) or URL of a RELAX NG (`.rng`, `.rnc`), XSD or TEI ODD (`.odd`) file. Stylesheets that write TEI or HTML get the TEI (`tei_all`) and HTML schemas that ship with the extension unless a namespace is mapped here."
         },
+        "urdr.xslt.inputSchemas": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "default": {},
+          "markdownDescription": "Schemas of the documents stylesheets read, by namespace, as in `#urdr.xslt.outputSchemas#`: for the element and attribute names in XPath. A namespace not mapped here takes its schema from `#urdr.xslt.outputSchemas#`, and TEI and XHTML the schemas that ship with the extension."
+        },
         "urdr.autoCloseTags": {
           "type": "boolean",
           "default": true,

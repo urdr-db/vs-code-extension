@@ -14,6 +14,8 @@ export interface Settings {
   /** Output schemas for stylesheets, by namespace, as written in the
    * setting (paths or addresses). */
   outputSchemas?: Record<string, string>;
+  /** The same for what stylesheets read (`urdr.xslt.inputSchemas`). */
+  inputSchemas?: Record<string, string>;
 }
 
 const memory = new Map<string, Promise<string | undefined>>();

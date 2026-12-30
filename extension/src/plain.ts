@@ -22,6 +22,7 @@ export function initializationOptions(get: Setting, extra: Record<string, unknow
     transformTimeout: get<number>("transform.timeout", 60),
     oddSource: get<string>("odd.source", ""),
     outputSchemas: get<Record<string, string>>("xslt.outputSchemas", {}),
+    inputSchemas: get<Record<string, string>>("xslt.inputSchemas", {}),
     ...extra,
   });
 }

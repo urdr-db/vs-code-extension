@@ -48,6 +48,15 @@ one, counts as declared. Nothing is said where the names can't be known,
 such as when an included file is missing or a package is used. Local
 variables and parameters that nothing uses are greyed out.
 
+Element and attribute names in a stylesheet's XPath are checked against
+the schema of the documents it reads: for `tei:persname` you get "Did
+you mean tei:persName?". TEI is checked against `tei_all`. If your
+project adds elements to TEI, or you read other documents, name the
+schema in `urdr.xslt.inputSchemas`, for example
+`{ "http://www.tei-c.org/ns/1.0": "odd/project.odd" }`. Names the
+stylesheet writes itself are not marked, nor those in a namespace
+without a schema.
+
 In XSLT and XQuery, **Go to Definition** (`F12`), **Find All
 References** (`Shift+F12`) and the **Outline** work for templates,
 functions, variables, parameters, modes, keys and attribute sets, also
@@ -115,6 +124,15 @@ attributes that hold XPath, and in the `{…}` of attribute value
 templates, the functions (XPath's and XSLT's, and the stylesheet's own
 `xsl:function`s) and, after `$`, the variables and parameters in scope
 are suggested, also those of included and imported modules.
+
+Element names are suggested there too, and attribute names after `@`,
+from the schema of the documents the stylesheet reads: TEI and XHTML
+from those that ship with the extension, others from
+`urdr.xslt.inputSchemas`. What can stand in that place comes first:
+after `tei:app/`, or in a template that matches `tei:app`, the children
+of `<app>`. Without a schema you get the names the stylesheet already
+uses. Hovering over a name shows its documentation.
+
 `xsl:call-template name="…"` suggests the named templates, and `mode="…"`
 the modes. Suggestions inside attribute values open as you type in
 `.xsl` files.
@@ -309,6 +327,8 @@ output. `xsl:message` output goes to the **Urðr-XML: XSLT** output panel.
 | `urdr.transform.timeout` | `60` | Seconds a transformation may run before it is stopped. |
 | `urdr.keymap` | `oxygen` | Whose keys the element actions take: `oxygen`, `xmlspy` or `vscode`. |
 | `urdr.autoCloseTags` | `true` | Close tags as they are typed. |
+| `urdr.xslt.outputSchemas` | `{}` | Schemas of what stylesheets write, by namespace (see above). |
+| `urdr.xslt.inputSchemas` | `{}` | Schemas of the documents stylesheets read, by namespace. Those not named here are taken from `urdr.xslt.outputSchemas`. |
 | `urdr.odd.source` | | The `p5subset.xml` that ODDs compile against. Empty uses the bundled TEI P5 4.12.0. |
 
 ## Limitations

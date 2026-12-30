@@ -8,6 +8,7 @@ import { builtinDoc, xsltFunction, type FunctionDoc } from "./function-docs.ts";
 import { elementName, hover, Index, type Outline } from "./suggest.ts";
 import { calledTemplate, expressionBefore, XSLT_NS } from "./xsl-complete.ts";
 import { XSL_ATTRIBUTES, XSL_ELEMENTS } from "./xsl-docs.ts";
+import { hoverName, type Inputs } from "./xpath-names.ts";
 import type { Builtin } from "./xquery-complete.ts";
 
 export interface Hover {
@@ -73,8 +74,8 @@ function describe(d: Declaration & { uri: string }, here: Loaded, all: Loaded[])
 
 /** The hover at `offset` of `modules[0]`, the open stylesheet; the rest
  * are what it includes or imports. `outputs` and `docs` are of what the
- * stylesheet writes (output-schemas.ts). */
-export function hoverXslt(modules: Loaded[], offset: number, schema: Outline | undefined, builtins: readonly Builtin[], outputs: Outline[] = [], docs?: Docs): Hover | undefined {
+ * stylesheet writes, `inputs` of what it reads (output-schemas.ts). */
+export function hoverXslt(modules: Loaded[], offset: number, schema: Outline | undefined, builtins: readonly Builtin[], outputs: Outline[] = [], docs?: Docs, inputs: Inputs = new Map()): Hover | undefined {
   const here = modules[0];
   if (!here) return undefined;
   const call = here.module.builtinCalls?.find((c) => c.start <= offset && offset <= c.end);
@@ -93,6 +94,8 @@ export function hoverXslt(modules: Loaded[], offset: number, schema: Outline | u
     }
     return undefined;
   }
+  const name = hoverName(here, offset, inputs);
+  if (name) return name;
   const at = nameAt(here.text, offset);
   if (!at) return undefined;
   if (at.kind === "element") {

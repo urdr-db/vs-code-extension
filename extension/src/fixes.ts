@@ -18,7 +18,7 @@ const key = (n: Name) => `${n[0]}\u0000${n[1]}`;
 const XML_NS = "http://www.w3.org/XML/1998/namespace";
 
 /** How many letters to add, remove or change to turn `a` into `b`. */
-function distance(a: string, b: string): number {
+export function distance(a: string, b: string): number {
   a = a.toLowerCase();
   b = b.toLowerCase();
   let row = Array.from({ length: b.length + 1 }, (_, j) => j);

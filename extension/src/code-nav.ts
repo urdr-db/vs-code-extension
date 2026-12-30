@@ -73,9 +73,25 @@ export interface Module {
   /** XSLT: the `{…}` in text under expand-text="yes": the expressions,
    * without the braces. */
   textTemplates?: Array<{ start: number; end: number }>;
+  /** XSLT: every expression and pattern. */
+  expressions?: Expression[];
   /** XSLT: it uses packages, extension elements or an imported schema,
    * which may declare names the text does not show. */
   open?: boolean;
+}
+
+/** An expression or pattern in a stylesheet. */
+export interface Expression {
+  start: number;
+  end: number;
+  /** The prefixes in scope. */
+  scope: Map<string, string>;
+  /** The namespace of element names without a prefix
+   * (`xpath-default-namespace`). */
+  elementNamespace: string;
+  /** Where the expression or pattern is that gives its context node, such
+   * as the `match` of the template around it, when the text shows it. */
+  context?: { start: number; end: number };
 }
 
 export interface Loaded {

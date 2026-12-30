@@ -85,16 +85,28 @@ export interface OutputSchema {
  * mapping first (namespace to schema address, already absolute), else
  * the ones that ship (`bundled` gives a file's address in schemas/). */
 export function outputSchemas(text: string, mapping: Record<string, string>, bundled: (file: string) => string): OutputSchema[] {
-  const out: OutputSchema[] = [];
-  for (const ns of outputNamespaces(text)) {
-    const own = mapping[ns];
-    const hint = own ? schemaHint(own) : undefined;
-    if (hint) out.push({ namespace: ns, hint });
-    else if (ns === TEI_NS) out.push({ namespace: ns, hint: { language: "rng", uri: bundled("tei_all.rng") } });
-    else if (ns === XHTML_NS) out.push({ namespace: ns, hint: { language: "rnc", uri: bundled("html5/xhtml5.rnc") } });
-    else if (ns === "") out.push({ namespace: ns, hint: { language: "rnc", uri: bundled("html5/xhtml5.rnc") }, as: "" });
-  }
-  return out;
+  return outputNamespaces(text).flatMap((ns): OutputSchema[] => {
+    const found = schemaFor(ns, mapping, bundled);
+    if (found) return [found];
+    return ns === "" ? [{ namespace: ns, hint: { language: "rnc", uri: bundled("html5/xhtml5.rnc") }, as: "" }] : [];
+  });
+}
+
+/** The schema for one namespace: the mapping's, else TEI's or XHTML's
+ * that ships. */
+function schemaFor(ns: string, mapping: Record<string, string>, bundled: (file: string) => string): OutputSchema | undefined {
+  const hint = mapping[ns] ? schemaHint(mapping[ns]!) : undefined;
+  if (hint) return { namespace: ns, hint };
+  if (ns === TEI_NS) return { namespace: ns, hint: { language: "rng", uri: bundled("tei_all.rng") } };
+  if (ns === XHTML_NS) return { namespace: ns, hint: { language: "rnc", uri: bundled("html5/xhtml5.rnc") } };
+  return undefined;
+}
+
+/** The schemas of the documents a stylesheet reads, by the namespaces its
+ * expressions can name elements in (`urdr.xslt.inputSchemas`, then as for
+ * what it writes). */
+export function inputSchemas(namespaces: Iterable<string>, mapping: Record<string, string>, bundled: (file: string) => string): OutputSchema[] {
+  return [...new Set(namespaces)].flatMap((ns) => schemaFor(ns, mapping, bundled) ?? []);
 }
 
 const key = (n: Name) => `${n[0]}\u0000${n[1]}`;

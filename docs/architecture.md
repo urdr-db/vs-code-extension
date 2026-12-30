@@ -116,6 +116,19 @@ functions, variables, templates and modes come from the same reading as
 code navigation (`xsl-symbols.ts`), with the modules it includes or
 imports.
 
+`extension/src/xpath-names.ts` suggests, explains and checks the element
+and attribute names in that XPath. `inputSchemas` in `output-schemas.ts`
+picks the schemas by the namespaces a stylesheet's prefixes and its
+`xpath-default-namespace` name: `urdr.xslt.inputSchemas` first, then as
+for the output. `xsl-symbols.ts` records each expression with its
+prefixes and the expression its context node comes from (the `match` or
+`select` around it). The step before a name, or else that context, says
+which elements it can stand under; the names that fit rank first, the
+rest follow. An axis that goes elsewhere, a variable or a function call
+leaves the place unknown, and then all names rank alike. The check marks
+a name only when the schema has it nowhere, not when it is in an
+unlikely place.
+
 Quick fixes (`extension/src/fixes.ts`) come from the same outline, at
 the element or attribute the problem is placed on: its required
 attributes against those in the tag, the children its parent allows,
