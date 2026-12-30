@@ -99,7 +99,11 @@ In XQuery files (`extension/src/xquery-complete.ts`), the built-in
 functions come from the engine's own table (the core's
 `builtinFunctions`), and the module's declarations and the variables in
 scope from the same reading as code navigation (`xquery-symbols.ts`),
-with the modules it imports.
+with the modules it imports. In paths, `xquery-names.ts` adds the names
+of elements and attributes from the schemas of the documents read
+(`Inputs`, as in stylesheets). It reads the tokens before the cursor
+backwards to find what a step stands under, following variables to the
+path they were given; what it can't tell leaves all names on offer.
 
 In XSLT stylesheets (`extension/src/xsl-complete.ts`), the outline is
 the XSLT 3.0 schema's (`extension/schemas/xslt30.rnc`, read once), with

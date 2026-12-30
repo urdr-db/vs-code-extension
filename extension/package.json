@@ -149,7 +149,7 @@
           "type": "object",
           "additionalProperties": { "type": "string" },
           "default": {},
-          "markdownDescription": "Schemas of the documents stylesheets read, by namespace, as in `#urdr.xslt.outputSchemas#`: for the element and attribute names in XPath. A namespace not mapped here takes its schema from `#urdr.xslt.outputSchemas#`, and TEI and XHTML the schemas that ship with the extension."
+          "markdownDescription": "Schemas of the documents stylesheets and queries read, by namespace, as in `#urdr.xslt.outputSchemas#`: for the element and attribute names in XPath and XQuery. A namespace not mapped here takes its schema from `#urdr.xslt.outputSchemas#`, and TEI and XHTML the schemas that ship with the extension."
         },
         "urdr.autoCloseTags": {
           "type": "boolean",

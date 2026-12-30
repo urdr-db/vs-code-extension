@@ -1,10 +1,13 @@
 // What an XQuery file suggests, as Urðr Studio's query editor does:
 // keywords, the engine's built-in functions, the functions and global
 // variables the module and the modules it imports declare, and the
-// variables in scope at the cursor. Database paths inside
+// variables in scope at the cursor, and in paths the names of elements and
+// attributes (xquery-names.ts). Database paths inside
 // `collection("…")`, which Studio also offers, need a server and are left
 // out.
 import type { Loaded } from "./code-nav.ts";
+import type { Inputs } from "./xpath-names.ts";
+import { suggestQueryNames } from "./xquery-names.ts";
 
 /** A built-in function, from the engine's own table (`builtinFunctions`
  * of the core). */
@@ -34,6 +37,8 @@ export interface QuerySuggestion {
   retrigger?: boolean;
   /** Lower comes first. */
   rank: number;
+  /** Text to add elsewhere with it: the declaration of its prefix. */
+  also?: { at: number; text: string };
 }
 
 export const KEYWORDS = [...new Set([
@@ -94,10 +99,21 @@ const WORD = /[A-Za-z_][\w.-]*(?::[\w.-]*)?$/;
 
 /** The suggestions at `offset` of `modules[0]` (the open file; the rest
  * are the modules it imports). `explicit` is true when the user asked
- * for suggestions (Ctrl+Space) rather than typed. */
-export function suggestQuery(modules: Loaded[], offset: number, builtins: readonly Builtin[], explicit = false): QuerySuggestion[] {
+ * for suggestions (Ctrl+Space) rather than typed. `inputs` are the
+ * schemas of the documents it reads. */
+export function suggestQuery(modules: Loaded[], offset: number, builtins: readonly Builtin[], explicit = false, inputs: Inputs = new Map()): QuerySuggestion[] {
   const self = modules[0];
   if (!self) return [];
+  const found = suggestQueryNames(self, offset, inputs);
+  const names = (found?.names ?? []).map((n): QuerySuggestion => ({ ...n, insert: escapeSnippet(n.label), ...(found!.declare && { also: found!.declare }) }));
+  if (found?.only) return names;
+  // Once names are listed the list stays open while a name is typed, so it
+  // has the functions too.
+  return [...names, ...codeSuggestions(modules, self, offset, builtins, explicit || (!!found?.step && names.length > 0))];
+}
+
+/** Keywords, functions and variables. */
+function codeSuggestions(modules: Loaded[], self: Loaded, offset: number, builtins: readonly Builtin[], explicit: boolean): QuerySuggestion[] {
   const text = self.text;
   const before = text.slice(0, offset);
   if (inCommentOrString(before)) return [];

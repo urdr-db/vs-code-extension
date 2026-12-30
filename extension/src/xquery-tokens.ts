@@ -32,13 +32,13 @@ const isStart = new RegExp(`[${START}]`, "u");
 
 /** Names an operand follows, so that `<a` after them is an element, not
  * a comparison. */
-const BEFORE_OPERAND = new Set(
+export const BEFORE_OPERAND = new Set(
   ("return then else and or div idiv mod eq ne lt le gt ge is to in by where satisfies case default union except intersect " +
     "with into modify node nodes of when only before after first last ascending descending as if").split(" "),
 );
 
 /** Whether an operand ends with `t`, so that an operator comes next. */
-function endsOperand(t: Token | undefined): boolean {
+export function endsOperand(t: Token | undefined): boolean {
   if (!t) return false;
   if (t.kind === "name") return !BEFORE_OPERAND.has(t.text);
   if (t.kind === "symbol") return [")", "]", "}", ".", "..", "*"].includes(t.text);

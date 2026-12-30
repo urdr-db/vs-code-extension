@@ -281,6 +281,14 @@ are suggested. **Go to Definition**, **Find All References** and the
 **Outline** work as in XSLT, also in the library modules a module
 imports.
 
+In a path, element and attribute names are suggested for the namespaces
+the query declares: TEI's and XHTML's from the schemas that ship with the
+extension, others from the schemas in `urdr.xslt.inputSchemas`. Those the
+schema allows at that place come first, as after `//tei:app/`, in
+`//tei:app[…]`, or after `$a/` in `for $a in //tei:app`. After `tei:`
+they are suggested even when the prefix is not declared yet; the name you
+take then adds `declare namespace tei = …` to the query.
+
 Point at a function or variable to see what it is: its arguments and
 their types, what it does, and where it is declared. A comment
 `(:~ … :)` before your own function shows there too, with its `@param`
