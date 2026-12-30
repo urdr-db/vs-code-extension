@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+More help in XSLT stylesheets:
+
+- **Colours**: `xsl:` tags stand out from the elements the stylesheet
+  writes, and the XPath in text under `expand-text="yes"` is coloured as
+  in attributes.
+- **Hovers** say what `xsl:` elements and attributes do, and show the
+  parameters, types and comments of functions, templates and variables,
+  and of the built-in functions.
+- **Argument hints** show what a function takes while you write a call,
+  and what a template takes in `xsl:with-param`, where its parameters are
+  suggested too.
+- **Rename Symbol** (`F2`) renames variables, parameters, templates,
+  functions, modes, keys and attribute sets across the workspace's
+  stylesheets, and refuses when the new name already means something.
+- **Problems**: names that are not declared are marked, all at once, and
+  local variables and parameters nothing uses are greyed out.
+- Variables used in the `name` of `xsl:element` and `xsl:attribute`, the
+  `href` of `xsl:result-document` and in `use-when` are now found by Go
+  to Definition and Find All References, and suggested there. Functions
+  called with `=>` go to the declaration with the right number of
+  parameters.
+
 ## 0.8.7
 
 - The extension has a new icon, and its page a new splash image.

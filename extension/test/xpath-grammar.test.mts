@@ -8,6 +8,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import textmate from "vscode-textmate";
 import oniguruma from "vscode-oniguruma";
+import { encodeTokens, textTemplateTokens, TOKEN_TYPES, xpathTokens } from "../src/xpath-tokens.ts";
+import { xslModule } from "../src/xsl-symbols.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -17,6 +19,7 @@ const FILES: Record<string, string> = {
   "source.xpath": "syntaxes/xpath.tmLanguage.json",
   "xpath-attributes.injection.urdr": "syntaxes/xpath-attributes.injection.json",
   "xpath-avt.injection.urdr": "syntaxes/xpath-avt.injection.json",
+  "xsl-tags.injection.urdr": "syntaxes/xsl-tags.injection.json",
 };
 
 async function registry() {
@@ -92,4 +95,70 @@ test("colours Schematron tests in an XML file, and leaves TEI text alone", async
   // No value templates outside XSLT.
   const plain = await tokens("text.xml", `<a href="{$x}"/>`);
   assert.equal(scopeOf(plain, "{$x}"), "string.quoted.double.xml");
+});
+
+test("gives xsl: tags a colour of their own, and keeps the rest of the tag", async () => {
+  const ts = await tokens(
+    "text.xml.xsl",
+    `<xsl:template match="p" mode='m'
+    priority="2"><p class="a"><xsl:value-of select="$x"/></p><xsl:param name="n"></xsl:param></xsl:template>
+<!-- <xsl:if> --><![CDATA[<xsl:if>]]>`,
+  );
+  const instructions = ts.filter(([, scope]) => scope === "keyword.control.xsl").map(([s]) => s);
+  assert.deepEqual(instructions, ["template", "value-of", "param", "param", "template"].flatMap((name) => ["xsl:", name]));
+  assert.equal(scopeOf(ts, "priority"), "entity.other.attribute-name.localname.xml");
+  assert.equal(scopeOf(ts, "m"), "string.quoted.single.xml");
+  assert.equal(scopeOf(ts, "$x"), "variable.other.xpath");
+  assert.equal(scopeOf(ts, "p", 1), "entity.name.tag.localname.xml");
+  // Other XML files keep their colours.
+  const plain = await tokens("text.xml", `<xsl:if/>`);
+  assert.ok(plain.every(([, scope]) => scope !== "keyword.control.xsl"));
+});
+
+test("colours an expression in text as the grammar colours it in an attribute", async () => {
+  const pkg = JSON.parse(readFileSync(join(here, "..", "package.json"), "utf8"));
+  const scopes: Record<string, string[]> = pkg.contributes.semanticTokenScopes[0].scopes;
+  assert.deepEqual(pkg.contributes.semanticTokenTypes.map((t: { id: string }) => t.id), [...TOKEN_TYPES]);
+  assert.deepEqual(Object.keys(scopes), [...TOKEN_TYPES]);
+  for (const expr of [
+    "if (count($a/tei:p[@n = 'x']) ge 2) then f:x(1.5) => upper-case() else child::p/text()",
+    "for $x in (1 to 3) return $x * 2 (: a (: nested :) note :)",
+    "map { 'a': 1 }?a, element(p), été/@xml:id, $a.b-c/div div 2",
+    "a &lt; b and @when castable as xs:date",
+  ]) {
+    const byGrammar = (await tokens("source.xpath", expr)).filter(([, scope]) => !/^(source|meta)/.test(scope));
+    const own = xpathTokens(expr);
+    // The grammar splits strings and comments into parts: compare what
+    // colour each character that has one gets.
+    const colours = (parts: Array<[string, string]>) => parts.map(([s, scope]) => `${s.trim()} ${scope}`);
+    const simple = (scope: string) => !/^(string|comment)/.test(scope);
+    assert.deepEqual(
+      colours(own.map((t): [string, string] => [expr.slice(t.start, t.end), scopes[t.type]![0]!]).filter(([, s]) => simple(s))),
+      colours(byGrammar.map(([s, scope]): [string, string] => [s, scope === "constant.character.entity.xml" ? "constant.character.escape.xpath" : scope]).filter(([, s]) => simple(s))),
+      expr,
+    );
+    assert.equal(own.filter((t) => t.type === "xpathString").length > 0, byGrammar.some(([, s]) => s.startsWith("string")), expr);
+  }
+});
+
+test("finds the expressions in text only where expand-text applies", () => {
+  const text = `<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3.0" expand-text="yes">
+<xsl:template match="/"><p>{$a} {{b}} <!-- {$c} --> {string-join($d,
+  '}')}</p><style xsl:expand-text="no">p { color: red }</style></xsl:template></xsl:stylesheet>`;
+  const templates = xslModule(text).textTemplates!;
+  assert.deepEqual(templates.map((t) => text.slice(t.start, t.end)), ["$a", "string-join($d,\n  '}')"]);
+  const data = encodeTokens(text, textTemplateTokens(text, templates));
+  // Read back as the client does.
+  const lines = text.split("\n");
+  let line = 0;
+  let column = 0;
+  const seen: string[] = [];
+  for (let i = 0; i < data.length; i += 5) {
+    column = data[i] ? data[i + 1]! : column + data[i + 1]!;
+    line += data[i]!;
+    seen.push(lines[line]!.slice(column, column + data[i + 2]!));
+  }
+  assert.deepEqual(seen, ["{", "$a", "}", "{", "string-join", "$d", "'}'", "}"]);
+  const off = text.replace('expand-text="yes"', "");
+  assert.deepEqual(xslModule(off).textTemplates, []);
 });

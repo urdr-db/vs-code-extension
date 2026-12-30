@@ -16,6 +16,9 @@ export interface Builtin {
   arities: number[];
   /** It takes this many arguments or more (`fn:concat`). */
   variadicFrom: number | null;
+  /** The types of its parameters and result, for each number of
+   * arguments the specification gives them for. */
+  signatures?: Array<{ parameters: string[]; result: string }>;
 }
 
 export interface QuerySuggestion {

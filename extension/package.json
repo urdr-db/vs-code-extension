@@ -31,13 +31,49 @@
       { "language": "xquery", "scopeName": "source.xquery", "path": "./syntaxes/xquery.tmLanguage.json" },
       { "scopeName": "source.xpath", "path": "./syntaxes/xpath.tmLanguage.json" },
       { "scopeName": "xpath-attributes.injection.urdr", "path": "./syntaxes/xpath-attributes.injection.json", "injectTo": ["text.xml", "text.xml.xsl"] },
-      { "scopeName": "xpath-avt.injection.urdr", "path": "./syntaxes/xpath-avt.injection.json", "injectTo": ["text.xml.xsl"] }
+      { "scopeName": "xpath-avt.injection.urdr", "path": "./syntaxes/xpath-avt.injection.json", "injectTo": ["text.xml.xsl"] },
+      { "scopeName": "xsl-tags.injection.urdr", "path": "./syntaxes/xsl-tags.injection.json", "injectTo": ["text.xml.xsl"] }
     ],
     "configurationDefaults": {
       "[xsl]": {
-        "editor.quickSuggestions": { "other": "on", "comments": "off", "strings": "on" }
+        "editor.quickSuggestions": { "other": "on", "comments": "off", "strings": "on" },
+        "editor.semanticHighlighting.enabled": true
       }
     },
+    "semanticTokenTypes": [
+      { "id": "xpathComment", "description": "A comment in an XPath expression" },
+      { "id": "xpathString", "description": "A string in an XPath expression" },
+      { "id": "xpathEscape", "description": "A doubled quote or an entity in an XPath expression" },
+      { "id": "xpathNumber", "description": "A number in an XPath expression" },
+      { "id": "xpathVariable", "description": "A variable in an XPath expression" },
+      { "id": "xpathAxis", "description": "An axis in an XPath expression" },
+      { "id": "xpathKeyword", "description": "A keyword in an XPath expression" },
+      { "id": "xpathNodeType", "description": "A node test or type in an XPath expression" },
+      { "id": "xpathFunction", "description": "A function in an XPath expression" },
+      { "id": "xpathAttribute", "description": "An attribute name in an XPath expression" },
+      { "id": "xpathOperator", "description": "An operator in an XPath expression" },
+      { "id": "xpathName", "description": "An element name in an XPath expression" },
+      { "id": "xpathBrace", "description": "The braces around an XPath expression in text" }
+    ],
+    "semanticTokenScopes": [
+      {
+        "scopes": {
+          "xpathComment": ["comment.block.xpath"],
+          "xpathString": ["string.quoted.single.xpath"],
+          "xpathEscape": ["constant.character.escape.xpath"],
+          "xpathNumber": ["constant.numeric.xpath"],
+          "xpathVariable": ["variable.other.xpath"],
+          "xpathAxis": ["keyword.other.axis.xpath"],
+          "xpathKeyword": ["keyword.operator.xpath"],
+          "xpathNodeType": ["support.type.xpath"],
+          "xpathFunction": ["support.function.xpath"],
+          "xpathAttribute": ["entity.other.attribute-name.xpath"],
+          "xpathOperator": ["keyword.operator.symbol.xpath"],
+          "xpathName": ["entity.name.tag.xpath"],
+          "xpathBrace": ["punctuation.section.embedded.begin.xpath"]
+        }
+      }
+    ],
     "configuration": {
       "title": "Urðr-XML",
       "properties": {

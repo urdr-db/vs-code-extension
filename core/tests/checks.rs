@@ -134,6 +134,13 @@ fn builtin_functions_come_from_the_engine() {
     let abs = find("fn", "abs").unwrap();
     assert_eq!(abs["arities"], serde_json::json!([1]));
     assert_eq!(abs["namespace"], "http://www.w3.org/2005/xpath-functions");
+    assert_eq!(
+        find("fn", "substring").unwrap()["signatures"],
+        serde_json::json!([
+            { "parameters": ["xs:string?", "xs:double"], "result": "xs:string" },
+            { "parameters": ["xs:string?", "xs:double", "xs:double"], "result": "xs:string" },
+        ])
+    );
     assert_eq!(find("fn", "concat").unwrap()["variadicFrom"], 2);
     assert!(find("map", "get").is_some());
     assert!(find("fn", "no-such-function").is_none());
