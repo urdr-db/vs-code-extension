@@ -14,7 +14,8 @@ import { documentOutline } from "./document-outline.ts";
 import { elements } from "./elements.ts";
 import { Index, suggest, type Name, type Outline, type OutlineAttribute, type OutlineElement, type Suggestion } from "./suggest.ts";
 import { arityText, call, escapeSnippet, inCommentOrString, URDR_PREFIXES, type Builtin, type QuerySuggestion } from "./xquery-complete.ts";
-import { plainAttribute, XPATH } from "./xsl-symbols.ts";
+import { suggestNames, type Inputs } from "./xpath-names.ts";
+import { plainAttribute, XPATH, xslModule } from "./xsl-symbols.ts";
 
 export const XSLT_NS = "http://www.w3.org/1999/XSL/Transform";
 
@@ -162,8 +163,23 @@ function nameListAt(text: string, offset: number): { kind: "template" | "mode"; 
 const VAR = /\$([\w.-]+(?::[\w.-]*)?)?$/;
 const WORD = /[A-Za-z_][\w.-]*(?::[\w.-]*)?$/;
 
-/** The XPath suggestions after `expr`, the expression before `offset`. */
-function expressionSuggestions(modules: Loaded[], offset: number, expr: string, builtins: readonly Builtin[]): QuerySuggestion[] {
+/** The element and attribute names after `expr`, the expression before
+ * `offset`. The text is read as if the expression ended there, as the
+ * tag it is in may not be finished. */
+function pathNames(modules: Loaded[], offset: number, inputs: Inputs): ReturnType<typeof suggestNames> {
+  const self = modules[0]!;
+  const { place } = contextAt(self.text, offset);
+  const end = place.kind === "value" ? `${self.text[place.start - 1]}/>` : "}";
+  const text = self.text.slice(0, offset) + end;
+  const here: Loaded = { uri: self.uri, text, module: xslModule(text) };
+  const e = here.module.expressions!.filter((x) => x.start <= offset && x.end === offset).at(-1);
+  return e && suggestNames(here, e, inputs, modules);
+}
+
+/** The XPath suggestions after `expr`, the expression before `offset`:
+ * functions, or variables after `$`. With `always`, also before a letter
+ * is typed. */
+function expressionSuggestions(modules: Loaded[], offset: number, expr: string, builtins: readonly Builtin[], always: boolean): QuerySuggestion[] {
   if (inCommentOrString(expr)) return [];
   const self = modules[0]!;
   const v = VAR.exec(expr);
@@ -231,7 +247,7 @@ function expressionSuggestions(modules: Loaded[], offset: number, expr: string, 
     const prefix = word.slice(0, colon);
     return [...builtins.filter((f) => f.prefix === prefix).map((f) => builtin(f, true)), ...declared.filter((d) => d.label.startsWith(`${prefix}:`))];
   }
-  if (!word) return [];
+  if (!word && !always) return [];
   return [...declared, ...xslt, ...builtins.filter((f) => f.prefix === "fn").map((f) => builtin(f, false))];
 }
 
@@ -254,14 +270,21 @@ export type XsltSuggestion = { kind: "xml"; suggestion: Suggestion } | { kind: "
 
 /** The suggestions at `offset` of `modules[0]` (the open stylesheet; the
  * rest are what it includes or imports), with `schema` the outline of
- * the XSLT schema, `outputs` those of the output schemas and `docs`
- * what they document. */
-export function suggestXslt(modules: Loaded[], offset: number, schema: Outline | undefined, builtins: readonly Builtin[], outputs: Outline[] = [], docs?: Docs): XsltSuggestion[] {
+ * the XSLT schema, `outputs` those of the output schemas, `docs` what
+ * they document, and `inputs` the schemas of the documents it reads. */
+export function suggestXslt(modules: Loaded[], offset: number, schema: Outline | undefined, builtins: readonly Builtin[], outputs: Outline[] = [], docs?: Docs, inputs: Inputs = new Map()): XsltSuggestion[] {
   const self = modules[0];
   if (!self) return [];
   const text = self.text;
   const expr = expressionBefore(self, offset);
-  if (expr !== undefined) return expressionSuggestions(modules, offset, expr, builtins).map((s) => ({ kind: "query", suggestion: s }));
+  if (expr !== undefined) {
+    const found = pathNames(modules, offset, inputs);
+    const names = (found?.names ?? []).map((n): QuerySuggestion => ({ ...n, insert: escapeSnippet(n.label) }));
+    // Once names are listed the list stays open while a name is typed, so
+    // it has the functions too.
+    const rest = found?.only ? [] : expressionSuggestions(modules, offset, expr, builtins, names.length > 0);
+    return [...names, ...rest].map((s) => ({ kind: "query", suggestion: s }));
+  }
   const { place } = contextAt(text, offset);
   const called = place.kind === "value" && place.attribute === "name" ? calledTemplate(text, offset) : undefined;
   if (called && place.kind === "value") {

@@ -23,7 +23,7 @@ export interface Builtin {
 
 export interface QuerySuggestion {
   label: string;
-  kind: "keyword" | "function" | "variable" | "prefix";
+  kind: "keyword" | "function" | "variable" | "prefix" | "element" | "attribute";
   /** Snippet text, with tab stops. */
   insert: string;
   detail?: string;

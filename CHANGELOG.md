@@ -18,6 +18,12 @@ More help in XSLT stylesheets:
   stylesheets, and refuses when the new name already means something.
 - **Problems**: names that are not declared are marked, all at once, and
   local variables and parameters nothing uses are greyed out.
+- **Element and attribute names in XPath** are suggested in `select`,
+  `match` and the like, those that can stand in that place first, with
+  their documentation, also on hover. A name the schema doesn't have is
+  marked, with the one likely meant. TEI and XHTML work as installed;
+  the new `urdr.xslt.inputSchemas` setting names the schemas of a
+  customised TEI or of other documents.
 - Variables used in the `name` of `xsl:element` and `xsl:attribute`, the
   `href` of `xsl:result-document` and in `use-when` are now found by Go
   to Definition and Find All References, and suggested there. Functions

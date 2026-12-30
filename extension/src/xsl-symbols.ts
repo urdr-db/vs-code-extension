@@ -4,7 +4,7 @@
 // modes, keys and attribute sets used, in the attributes that hold XPath,
 // in attribute value templates, and in text value templates under
 // expand-text="yes".
-import { binds, expand, scanExpression, type Declaration, type Module, type Parameter, type Reference } from "./code-nav.ts";
+import { binds, expand, scanExpression, type Declaration, type Expression, type Module, type Parameter, type Reference } from "./code-nav.ts";
 import { elements } from "./elements.ts";
 
 const XSLT_NS = "http://www.w3.org/1999/XSL/Transform";
@@ -132,6 +132,7 @@ export function xslModule(text: string): Module {
   const builtinCalls: Reference[] = [];
   const textTemplates: Array<{ start: number; end: number }> = [];
   let open = false;
+  const expressions: Expression[] = [];
 
   // Each element's parent, namespaces in scope and expand-text.
   const parent: Array<number | undefined> = [];
@@ -143,6 +144,9 @@ export function xslModule(text: string): Module {
   // stylesheet does not run (top-level elements that are not XSLT's).
   const conditional: boolean[] = [];
   const inert: boolean[] = [];
+  const elementNamespace: string[] = [];
+  // What gives the context node of an element's content.
+  const contexts: Array<{ start: number; end: number } | undefined> = [];
   all.forEach((e, k) => {
     const up = e.depth > 0 ? lastAt[e.depth - 1] : undefined;
     parent.push(up);
@@ -159,12 +163,51 @@ export function xslModule(text: string): Module {
     const isXsl = scope.get(colon < 0 ? "" : e.open.name.slice(0, colon)) === XSLT_NS;
     const own = attributes(text, e.open.nameEnd, e.open.end).find((a) => a.name === (isXsl ? "expand-text" : "xsl:expand-text"));
     const given = attributes(text, e.open.nameEnd, e.open.end);
+    elementNamespace.push(given.find((a) => a.name === (isXsl ? "xpath-default-namespace" : "xsl:xpath-default-namespace"))?.value ?? (up !== undefined ? elementNamespace[up]! : ""));
+    contexts.push(contextOf(k, up === undefined ? undefined : contexts[up], given));
     conditional.push((up !== undefined && conditional[up]!) || given.some((a) => a.name === "use-when" || a.name === "xsl:use-when" || a.name === "_use-when"));
     inert.push(up !== undefined && (inert[up]! || (up === 0 && xslName(0) !== undefined && !isXsl) || xslName(up) === "import-schema"));
     if (isXsl && ["use-package", "import-schema"].includes(e.open.name.slice(colon + 1))) open = true;
     if (given.some((a) => a.name === "extension-element-prefixes" || a.name === "xsl:extension-element-prefixes")) open = true;
     expandText.push(own ? ["yes", "true", "1"].includes(own.value.trim()) : up !== undefined ? expandText[up]! : false);
   });
+
+  /** The expression that gives the context node inside the element `k`,
+   * where `around` is that of the element itself. */
+  function contextOf(k: number, around: { start: number; end: number } | undefined, given: Attribute[]): { start: number; end: number } | undefined {
+    const place = (name: string) => {
+      const a = given.find((x) => x.name === name);
+      return a && { start: a.start, end: a.start + a.value.length };
+    };
+    switch (xslName(k)) {
+      case "template":
+      case "key":
+      case "accumulator-rule":
+        return place("match");
+      case "for-each":
+      case "for-each-group":
+      case "iterate":
+        return place("select");
+      case "copy":
+        return place("select") ?? around;
+      case "sort": {
+        // Of the items the parent sorts, which for xsl:apply-templates is
+        // not what its other children see.
+        const up = parent[k];
+        if (up === undefined || !["apply-templates", "perform-sort"].includes(xslName(up) ?? "")) return around;
+        const select = attributes(text, all[up]!.open.nameEnd, all[up]!.open.end).find((a) => a.name === "select");
+        return select && { start: select.start, end: select.start + select.value.length };
+      }
+      case "function":
+      case "source-document":
+      case "merge":
+      case "matching-substring":
+      case "non-matching-substring":
+        return undefined;
+      default:
+        return around;
+    }
+  }
 
   function xslName(k: number): string | undefined {
     const e = all[k]!;
@@ -212,7 +255,9 @@ export function xslModule(text: string): Module {
     const attrs = attributes(text, e.open.nameEnd, e.open.end);
     const attr = (name: string) => attrs.find((a) => a.name === name);
     const maybe = conditional[k] ? { conditional: true } : {};
-    const expr = (source: string, start: number) => {
+    const outside = parent[k] === undefined ? undefined : contexts[parent[k]!];
+    const expr = (source: string, start: number, context = outside) => {
+      expressions.push({ start, end: start + source.length, scope, elementNamespace: elementNamespace[k]!, context });
       for (const t of scanExpression(source, start)) {
         if (t.kind === "variable") {
           const name = expand(t.qname, ns);
@@ -238,17 +283,21 @@ export function xslModule(text: string): Module {
     // The attributes: XPath, attribute value templates, or names.
     for (const a of attrs) {
       if (a.name === "xmlns" || a.name.startsWith("xmlns:")) continue;
-      if (local !== undefined && XPATH.has(a.name)) expr(a.value, a.start);
+      if (local !== undefined && XPATH.has(a.name)) {
+        // These are worked out for each node that matches or is grouped.
+        const inner = local === "sort" || (local === "key" && a.name === "use") || (local === "accumulator-rule" && a.name === "select") || (local === "for-each-group" && a.name.startsWith("group-"));
+        expr(a.value, a.start, inner ? contexts[k] : outside);
+      }
       else if (local === undefined && a.name === "xsl:use-when") expr(a.value, a.start);
       else if (local === undefined || !plainAttribute(local, a.name)) {
         for (const p of templateParts(a.value, a.start)) expr(p.expr, p.start);
       }
     }
     // Text value templates.
-    if (expandText[k] && e.close) {
+    if (expandText[k] && e.open.kind === "start") {
       const run = (from: number, to: number) => {
         for (const p of templateParts(character.slice(from, to), from)) {
-          expr(p.expr, p.start);
+          expr(p.expr, p.start, contexts[k]);
           textTemplates.push({ start: p.start, end: p.start + p.expr.length });
         }
       };
@@ -362,5 +411,5 @@ export function xslModule(text: string): Module {
         break;
     }
   });
-  return { declarations, references, imports, builtinCalls, textTemplates, open };
+  return { declarations, references, imports, builtinCalls, textTemplates, expressions, open };
 }
