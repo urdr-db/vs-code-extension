@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - XQuery: pointing at a function or variable says what it is: its
   arguments and types, what it does, where it is declared, and what an
