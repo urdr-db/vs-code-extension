@@ -1,8 +1,16 @@
 ![Urðr-XML: TEI, XSLT and XQuery checking for VS Code](extension/images/splash.png)
 
-Urðr-XML checks TEI and other XML documents against their schemas as you
-type, and checks XSLT, XQuery and XPath. It runs and previews XSLT
-transformations, and it reads TEI ODD files as schemas.
+Urðr-XML is for people who edit TEI and other XML, and write the
+stylesheets that go with it:
+
+- **XML and TEI**: checks documents against RELAX NG, XSD, Schematron,
+  DTD and TEI ODD schemas as you type, with suggestions, documentation on
+  hover and quick fixes.
+- **XSLT 3.0**: checks stylesheets and suggests elements, functions and
+  names in XPath, with hovers, quick fixes and rename. Runs
+  transformations, with a preview that updates as you edit.
+- **XQuery and XPath 3.1**: checks and colours XQuery, and runs XPath on
+  the open document.
 
 It uses the engine of Urðr, an XML database for digital humanities work,
 built into the extension as WebAssembly. You don't need Java, Saxon or an
@@ -35,52 +43,8 @@ Schemas given by a web address are downloaded the first time and kept,
 so the TEI schemas are read once. Turn this off with
 `urdr.validation.fetchRemoteSchemas`.
 
-XSLT 3.0 stylesheets and XQuery 3.1 modules are checked too, with the
-stylesheets they include or import and the library modules they import.
-They stop at the first error, as an XSLT or XQuery processor does, so
-fix one to see the next.
-
-In stylesheets, names that are not declared are marked as well, all at
-once: variables, functions (also built-in ones, with a wrong number of
-arguments), named templates, keys and attribute sets. A name that a
-stylesheet of the workspace declares, and that includes or imports this
-one, counts as declared. Nothing is said where the names can't be known,
-such as when an included file is missing or a package is used. Local
-variables and parameters that nothing uses are greyed out.
-
-Element and attribute names in a stylesheet's XPath are checked against
-the schema of the documents it reads: for `tei:persname` you get "Did
-you mean tei:persName?". TEI is checked against `tei_all`. If your
-project adds elements to TEI, or you read other documents, name the
-schema in `urdr.xslt.inputSchemas`, for example
-`{ "http://www.tei-c.org/ns/1.0": "odd/project.odd" }`. Names the
-stylesheet writes itself are not marked, nor those in a namespace
-without a schema.
-
-In XSLT and XQuery, **Go to Definition** (`F12`), **Find All
-References** (`Shift+F12`) and the **Outline** work for templates,
-functions, variables, parameters, modes, keys and attribute sets, also
-in the modules a stylesheet includes or imports, and in the library
-modules an XQuery module imports. A function call goes to the
-declaration with as many parameters, and a variable to the declaration
-in scope. Going to the definition of a mode lists the templates in it.
-References are found in the module, what it includes or imports, and the
-open files that include or import it.
-
-XQuery files also get syntax colours, which VS Code doesn't have on its own.
-So does the XPath inside XSLT and Schematron: in `select`, `test`,
-`match` and the other attributes that hold an expression or pattern, and
-in the `{…}` of XSLT attribute value templates, and of text where
-`expand-text="yes"` applies. In `.xsl` and `.xslt` files the `xsl:` tags
-have a colour of their own, so that they stand out from the elements the
-stylesheet writes.
-
-In stylesheets, **Rename Symbol** (`F2`) renames a variable, parameter,
-template, function, mode, key or attribute set everywhere it is used, also
-in the modules the stylesheet includes or imports, and in the workspace's
-stylesheets that include or import it. The prefix stays as it is. A
-rename that would change what the stylesheet does, as when the new name
-is taken, is refused.
+XSLT stylesheets and XQuery modules are checked too: see **Writing XSLT**
+and **Writing XQuery** below.
 
 Many schema problems come with quick fixes (the light bulb, or
 `Ctrl+.`), from what the schema allows there:
@@ -91,19 +55,6 @@ Many schema problems come with quick fixes (the light bulb, or
 - remove an attribute the element doesn't allow, or change it to a close
   name it does;
 - change a value to one the attribute takes.
-
-So do the warnings about names in stylesheets:
-
-- change a misspelled name to the one likely meant: an element or
-  attribute in XPath, a variable, function, template, key or attribute
-  set;
-- declare a missing variable, before the instruction that uses it or for
-  the whole stylesheet, or a parameter of the template or stylesheet. A
-  variable starts as `select="()"`, for you to fill in;
-- create the template or function that is called, with the parameters of
-  the call;
-- remove a variable or parameter that nothing uses. This isn't offered
-  for a parameter that a call may still give a value.
 
 ## Suggestions and hovers
 
@@ -121,22 +72,74 @@ Tags close as you type: `>` at the end of a start tag adds its end tag
 after the cursor, and `</` adds the name of the element still open.
 Turn off `urdr.autoCloseTags` if another XML extension does this too.
 
-In XSLT stylesheets, the `xsl:` elements, attributes and values come
-from the XSLT 3.0 schema that ships with the extension. Inside
-templates come the elements of what the stylesheet writes, from a schema
-picked by the namespaces it writes in: TEI (`tei_all`) and HTML ship
-with the extension, and HTML in no namespace counts when the stylesheet
-has `<xsl:output method="html"/>` or uses HTML's names. Inside a
-`<p>` you get what the schema allows in a `<p>`, plus the instructions;
-the schema cannot know where a template's output lands in the final
-document. Map another namespace to a schema of your own (RELAX NG, XSD
-or an ODD) in `urdr.xslt.outputSchemas`, for example
+## Writing XSLT
+
+XSLT 3.0 stylesheets (`.xsl`, `.xslt`) are checked as you type, with
+help for the `xsl:` elements, for what the stylesheet writes and for the
+XPath in it.
+
+### Checking
+
+A stylesheet is checked with the modules it includes or imports. This
+stops at the first error, as an XSLT processor does, so fix one to see
+the next.
+
+Names that are not declared are marked as well, all at once: variables,
+functions (also built-in ones, with a wrong number of arguments), named
+templates, keys and attribute sets. A name that a stylesheet of the
+workspace declares, and that includes or imports this one, counts as
+declared. Nothing is said where the names can't be known, such as when
+an included file is missing or a package is used. Local variables and
+parameters that nothing uses are greyed out.
+
+Element and attribute names in a stylesheet's XPath are checked against
+the schema of the documents it reads: for `tei:persname` you get "Did
+you mean tei:persName?". TEI is checked against `tei_all`. If your
+project adds elements to TEI, or you read other documents, name the
+schema in `urdr.xslt.inputSchemas`, for example
+`{ "http://www.tei-c.org/ns/1.0": "odd/project.odd" }`. Names the
+stylesheet writes itself are not marked, nor those in a namespace
+without a schema.
+
+### Quick fixes
+
+The warnings about names come with quick fixes (the light bulb, or
+`Ctrl+.`):
+
+- change a misspelled name to the one likely meant: an element or
+  attribute in XPath, a variable, function, template, key or attribute
+  set;
+- declare a missing variable, before the instruction that uses it or for
+  the whole stylesheet, or a parameter of the template or stylesheet. A
+  variable starts as `select="()"`, for you to fill in;
+- create the template or function that is called, with the parameters of
+  the call;
+- remove a variable or parameter that nothing uses. This isn't offered
+  for a parameter that a call may still give a value.
+
+### Suggestions
+
+The `xsl:` elements, attributes and values come from the XSLT 3.0 schema
+that ships with the extension.
+
+Inside templates come the elements of what the stylesheet writes, from a
+schema picked by the namespaces it writes in: TEI (`tei_all`) and HTML
+ship with the extension, and HTML in no namespace counts when the
+stylesheet has `<xsl:output method="html"/>` or uses HTML's names.
+Inside a `<p>` you get what the schema allows in a `<p>`, plus the
+instructions; the schema cannot know where a template's output lands in
+the final document.
+
+Map another namespace to a schema of your own (RELAX NG, XSD or an ODD)
+in `urdr.xslt.outputSchemas`, for example
 `{ "http://www.tei-c.org/ns/1.0": "odd/project.odd" }`. The literal
-result elements the stylesheet already uses come first. In `select`, `test`, `match` and the other
-attributes that hold XPath, and in the `{…}` of attribute value
-templates, the functions (XPath's and XSLT's, and the stylesheet's own
-`xsl:function`s) and, after `$`, the variables and parameters in scope
-are suggested, also those of included and imported modules.
+result elements the stylesheet already uses come first.
+
+In `select`, `test`, `match` and the other attributes that hold XPath,
+and in the `{…}` of attribute value templates, the functions (XPath's
+and XSLT's, and the stylesheet's own `xsl:function`s) and, after `$`,
+the variables and parameters in scope are suggested, also those of
+included and imported modules.
 
 Element names are suggested there too, and attribute names after `@`,
 from the schema of the documents the stylesheet reads: TEI and XHTML
@@ -150,17 +153,133 @@ uses. Hovering over a name shows its documentation.
 the modes. Suggestions inside attribute values open as you type in
 `.xsl` files.
 
-In XQuery files, the engine's built-in functions (with `map:`, `array:`
-and the other prefixes), keywords, the functions and global variables of
-the module and the library modules it imports, and the variables in
-scope after `$` are suggested.
+### Hovers and argument hints
 
-In stylesheets, hovering over an `xsl:` element or attribute says what it
-does, and over a function, variable, template, key or mode what it is:
-its parameters and types, its value, and the comment (or `xd:doc`) right
-before its declaration. Built-in functions show their types and what
-they do. While you write a call, the function's arguments are shown, and
-in `xsl:with-param` those of the template called.
+Hovering over an `xsl:` element or attribute says what it does, and over
+a function, variable, template, key or mode what it is: its parameters
+and types, its value, and the comment (or `xd:doc`) right before its
+declaration. Built-in functions show their types and what they do.
+
+While you write a call, the function's arguments are shown, and in
+`xsl:with-param` those of the template called.
+
+### Finding and renaming
+
+**Go to Definition** (`F12`), **Find All References** (`Shift+F12`) and
+the **Outline** work for templates, functions, variables, parameters,
+modes, keys and attribute sets, also in the modules a stylesheet
+includes or imports. A function call goes to the declaration with as
+many parameters, and a variable to the declaration in scope. Going to
+the definition of a mode lists the templates in it. References are found
+in the module, what it includes or imports, and the open files that
+include or import it.
+
+**Rename Symbol** (`F2`) renames a variable, parameter, template,
+function, mode, key or attribute set everywhere it is used, also in the
+modules the stylesheet includes or imports, and in the workspace's
+stylesheets that include or import it. The prefix stays as it is. A
+rename that would change what the stylesheet does, as when the new name
+is taken, is refused.
+
+### Colours
+
+The `xsl:` tags have a colour of their own, so that they stand out from
+the elements the stylesheet writes. The XPath is coloured too: in
+`select`, `test`, `match` and the other attributes that hold an
+expression or pattern, in the `{…}` of attribute value templates, and in
+text where `expand-text="yes"` applies. Schematron's XPath is coloured
+as well.
+
+## Transforming with XSLT
+
+**Transform with XSLT…** runs a stylesheet on the current document. With
+a stylesheet open, it asks for the document to run it on. The result
+opens beside the document, or is written to a file. You'll find the
+command in the Command Palette and on the right-click menu of XML and
+XSLT files.
+
+**Open XSLT Preview to the Side** (the preview button at the top right of
+the editor) shows the result next to the document, and updates it as you
+edit the document or the stylesheet, and when they or the files beside
+them change on disk, such as after a `git pull`. HTML results are shown
+as a page, as a browser shows it (on white, in the browser's fonts and
+margins, not in the editor's theme), with scripts turned off (see
+below). Pictures, fonts and stylesheets load from the workspace and from the web; a stylesheet linked by `http`
+address, which the preview may not load itself, is read by the extension
+and put in the page. In VS Code for the Web, a stylesheet, picture or
+font from another site shows only if its server allows use by other
+sites, with the `Access-Control-Allow-Origin: *` and
+`Cross-Origin-Resource-Policy: cross-origin` headers; the bar on top of
+the preview names a stylesheet that could not be read. Other results are
+shown as text.
+
+A stylesheet can read a whole folder:
+
+```xml
+<xsl:for-each select="collection('letters?select=*.xml;recurse=yes')">
+```
+
+`select` is a pattern for the files' names (`*.xml` when you leave it
+out), and `recurse=yes` goes into the folders in the folder. The address
+is relative to the stylesheet. `uri-collection()` takes the same, and
+gives the files' addresses without reading them, for `doc()`,
+`json-doc()` or `unparsed-text()`. Only folders in the open workspace,
+or in the folders of the stylesheet and the document, can be read, so
+that a stylesheet can't look around your computer. Links to files and
+folders are left out. The preview updates when a file in the folder
+changes.
+
+Scripts in the result don't run unless you allow them. When a page has
+scripts, the bar on top says so. To run them in one preview, choose
+**Allow Scripts in This Preview** from the preview's menu (…); they stay
+on until you close it, or until you choose **Block Scripts in This
+Preview**. To run them in every preview, turn on
+`urdr.preview.allowScripts` in your user settings. A workspace's own
+settings can't turn it on, so a project you cloned can't run its
+scripts without you choosing to. Allow scripts only for stylesheets and
+documents you trust: a script in the page can read the files in your
+workspace and send them to the web. It can't reach anything else in VS
+Code, and the extension doesn't act on messages from the page.
+
+The extension picks the stylesheet in this order:
+
+1. a saved transform whose `source` matches the document;
+2. the document's own `<?xml-stylesheet type="text/xsl" href="…"?>`;
+3. otherwise it asks.
+
+Save transforms in the workspace's `.vscode/settings.json`:
+
+```jsonc
+"urdr.transforms": [
+  {
+    "name": "Letters to HTML",
+    "stylesheet": "xslt/letters-to-html.xsl",
+    "source": "letters/*.xml",
+    "output": "html/${fileBasenameNoExtension}.html",
+    "parameters": { "title": "Letters" }
+  }
+]
+```
+
+Leave out `output` to open the result in an editor. A transform can also
+set `initialTemplate` and `initialMode`.
+
+`xsl:include`, `xsl:import`, `doc()` and `unparsed-text()` read from open
+editors and from disk. `xsl:result-document` writes files next to the
+output. `xsl:message` output goes to the **Urðr-XML: XSLT** output panel.
+
+## Writing XQuery
+
+XQuery 3.1 modules are checked with the library modules they import, up
+to the first error. XQuery files get syntax colours, which VS Code
+doesn't have on its own.
+
+The engine's built-in functions (with `map:`, `array:` and the other
+prefixes), keywords, the functions and global variables of the module
+and the library modules it imports, and the variables in scope after `$`
+are suggested. **Go to Definition**, **Find All References** and the
+**Outline** work as in XSLT, also in the library modules a module
+imports.
 
 ## Evaluate XPath
 
@@ -265,84 +384,6 @@ set `urdr.odd.source` to its `p5subset.xml`.
 
 To save the schema as a file, right-click the `.odd` and choose
 **Compile ODD to RELAX NG**.
-
-## Transforming with XSLT
-
-**Transform with XSLT…** runs a stylesheet on the current document. With
-a stylesheet open, it asks for the document to run it on. The result
-opens beside the document, or is written to a file. You'll find the
-command in the Command Palette and on the right-click menu of XML and
-XSLT files.
-
-**Open XSLT Preview to the Side** (the preview button at the top right of
-the editor) shows the result next to the document, and updates it as you
-edit the document or the stylesheet, and when they or the files beside
-them change on disk, such as after a `git pull`. HTML results are shown
-as a page, as a browser shows it (on white, in the browser's fonts and
-margins, not in the editor's theme), with scripts turned off (see
-below). Pictures, fonts and stylesheets load from the workspace and from the web; a stylesheet linked by `http`
-address, which the preview may not load itself, is read by the extension
-and put in the page. In VS Code for the Web, a stylesheet, picture or
-font from another site shows only if its server allows use by other
-sites, with the `Access-Control-Allow-Origin: *` and
-`Cross-Origin-Resource-Policy: cross-origin` headers; the bar on top of
-the preview names a stylesheet that could not be read. Other results are
-shown as text.
-
-A stylesheet can read a whole folder:
-
-```xml
-<xsl:for-each select="collection('letters?select=*.xml;recurse=yes')">
-```
-
-`select` is a pattern for the files' names (`*.xml` when you leave it
-out), and `recurse=yes` goes into the folders in the folder. The address
-is relative to the stylesheet. `uri-collection()` takes the same, and
-gives the files' addresses without reading them, for `doc()`,
-`json-doc()` or `unparsed-text()`. Only folders in the open workspace,
-or in the folders of the stylesheet and the document, can be read, so
-that a stylesheet can't look around your computer. Links to files and
-folders are left out. The preview updates when a file in the folder
-changes.
-
-Scripts in the result don't run unless you allow them. When a page has
-scripts, the bar on top says so. To run them in one preview, choose
-**Allow Scripts in This Preview** from the preview's menu (…); they stay
-on until you close it, or until you choose **Block Scripts in This
-Preview**. To run them in every preview, turn on
-`urdr.preview.allowScripts` in your user settings. A workspace's own
-settings can't turn it on, so a project you cloned can't run its
-scripts without you choosing to. Allow scripts only for stylesheets and
-documents you trust: a script in the page can read the files in your
-workspace and send them to the web. It can't reach anything else in VS
-Code, and the extension doesn't act on messages from the page.
-
-The extension picks the stylesheet in this order:
-
-1. a saved transform whose `source` matches the document;
-2. the document's own `<?xml-stylesheet type="text/xsl" href="…"?>`;
-3. otherwise it asks.
-
-Save transforms in the workspace's `.vscode/settings.json`:
-
-```jsonc
-"urdr.transforms": [
-  {
-    "name": "Letters to HTML",
-    "stylesheet": "xslt/letters-to-html.xsl",
-    "source": "letters/*.xml",
-    "output": "html/${fileBasenameNoExtension}.html",
-    "parameters": { "title": "Letters" }
-  }
-]
-```
-
-Leave out `output` to open the result in an editor. A transform can also
-set `initialTemplate` and `initialMode`.
-
-`xsl:include`, `xsl:import`, `doc()` and `unparsed-text()` read from open
-editors and from disk. `xsl:result-document` writes files next to the
-output. `xsl:message` output goes to the **Urðr-XML: XSLT** output panel.
 
 ## Settings
 

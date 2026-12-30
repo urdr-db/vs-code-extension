@@ -1,8 +1,8 @@
 {
   "name": "urdr-xml",
   "displayName": "Urðr-XML",
-  "description": "Checks TEI and other XML against RELAX NG, XSD, Schematron and DTD, checks XSLT, XQuery and XPath, suggests what the schema allows, runs and previews XSLT, and reads TEI ODD files as schemas, with Urðr's own engine. No server, no Java.",
-  "version": "0.9.1",
+  "description": "Checks TEI and other XML against RELAX NG, XSD, Schematron and DTD, suggests what the schema allows, helps write, run and preview XSLT, checks XQuery and XPath, and reads TEI ODD files as schemas, with Urðr's own engine. No server, no Java.",
+  "version": "0.9.2",
   "publisher": "urdr-db",
   "icon": "images/icon.png",
   "galleryBanner": { "color": "#1e1e1e", "theme": "dark" },
@@ -24,7 +24,13 @@
       },
       {
         "id": "xml",
+        "aliases": ["XML", "xml"],
         "extensions": [".tei", ".odd", ".rng", ".sch"]
+      },
+      {
+        "id": "xsl",
+        "aliases": ["XSL", "xsl"],
+        "extensions": [".xsl", ".xslt"]
       }
     ],
     "grammars": [
