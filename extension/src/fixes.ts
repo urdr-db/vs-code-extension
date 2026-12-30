@@ -18,7 +18,7 @@ const key = (n: Name) => `${n[0]}\u0000${n[1]}`;
 const XML_NS = "http://www.w3.org/XML/1998/namespace";
 
 /** How many letters to add, remove or change to turn `a` into `b`. */
-export function distance(a: string, b: string): number {
+function distance(a: string, b: string): number {
   a = a.toLowerCase();
   b = b.toLowerCase();
   let row = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -28,6 +28,22 @@ export function distance(a: string, b: string): number {
     row = next;
   }
   return row[b.length]!;
+}
+
+const letters = (s: string) => [...s.toLowerCase()].sort().join("");
+
+/** The name among `names` that `name` is likely a slip for: the same but
+ * for case, or with a letter or two more, less or different. */
+export function slip(name: string, names: Iterable<string>): string | undefined {
+  let best: string | undefined;
+  let least = name.length < 4 ? 0 : name.length < 8 ? 1 : 2;
+  for (const n of names) {
+    if (Math.abs(n.length - name.length) > least) continue;
+    // Two letters swapped are one slip.
+    const d = letters(n) === letters(name) ? Math.min(1, distance(name, n)) : distance(name, n);
+    if (d < least || (d === least && best === undefined)) (best = n), (least = d);
+  }
+  return best;
 }
 
 /** The `max` names closest to `name`, closest first. */

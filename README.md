@@ -92,6 +92,19 @@ Many schema problems come with quick fixes (the light bulb, or
   name it does;
 - change a value to one the attribute takes.
 
+So do the warnings about names in stylesheets:
+
+- change a misspelled name to the one likely meant: an element or
+  attribute in XPath, a variable, function, template, key or attribute
+  set;
+- declare a missing variable, before the instruction that uses it or for
+  the whole stylesheet, or a parameter of the template or stylesheet. A
+  variable starts as `select="()"`, for you to fill in;
+- create the template or function that is called, with the parameters of
+  the call;
+- remove a variable or parameter that nothing uses. This isn't offered
+  for a parameter that a call may still give a value.
+
 ## Suggestions and hovers
 
 While you type, the schema suggests the elements allowed at that point

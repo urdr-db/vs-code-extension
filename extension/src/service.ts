@@ -25,7 +25,8 @@ import { builtins, check, outline, validate, type Kind } from "./core.ts";
 import { suggestQuery } from "./xquery-complete.ts";
 import { suggestXslt } from "./xsl-complete.ts";
 import { hoverXslt, signatureHelp } from "./xsl-hover.ts";
-import { undefinedNames, unusedNames } from "./xsl-lint.ts";
+import { undefinedNames, unusedNames, type LintProblem } from "./xsl-lint.ts";
+import { xslFixes } from "./xsl-fixes.ts";
 import { RenameError, renameEdits, renameRange } from "./xsl-rename.ts";
 import { nameTests, readNamespaces, unknownNames, type Inputs } from "./xpath-names.ts";
 import { includersOf } from "./includers.ts";
@@ -36,7 +37,7 @@ import { schemaHints } from "./hints.ts";
 import { hover, Index, mayHold, selectionContent, suggest, type Outline } from "./suggest.ts";
 import { elements, tagNames } from "./elements.ts";
 import { format } from "./format.ts";
-import { fixesAt } from "./fixes.ts";
+import { fixesAt, type Fix } from "./fixes.ts";
 import { definitions, load, references, type Loaded, type Module } from "./code-nav.ts";
 import { xslModule } from "./xsl-symbols.ts";
 import { xqueryModule } from "./xquery-symbols.ts";
@@ -155,6 +156,46 @@ export function serve(connection: Connection, platform: Platform): void {
     return { start: indexToPosition(text, start), end: indexToPosition(text, Math.max(end, start + 1)) };
   }
 
+  /** What reads each stylesheet that includes or imports `uri`, with its
+   * modules. */
+  async function includingModules(uri: string, read: ReturnType<typeof makeReader>): Promise<Array<() => Promise<Loaded[]>>> {
+    const all = await includersOf(uri, await stylesheets(), read);
+    return all.map((u) => async () => load(u, (await read(u)) ?? "", read, xslModule));
+  }
+
+  /** The names in the XPath of `modules[0]` that its documents' schemas
+   * don't have. */
+  async function unknownIn(uri: string, modules: Loaded[]) {
+    const named = new Set(nameTests(modules[0]!).flatMap((t) => [t.name, ...(Array.isArray(t.parents) ? t.parents : [])].map((n) => n[0])));
+    return unknownNames(modules, await inputsOf(uri, named));
+  }
+
+  /** The fixes for the problems `found` in a stylesheet (xsl-fixes.ts). */
+  async function stylesheetFixes(uri: string, text: string, found: Diagnostic[]): Promise<Array<{ fix: Fix; diagnostic: Diagnostic }>> {
+    const read = reader();
+    const modules = await load(uri, text, read, xslModule);
+    const here = modules[0]!;
+    const codes = new Set(found.map((d) => d.code));
+    const problems: LintProblem[] = [
+      ...(codes.has("unused") ? unusedNames(here) : []),
+      ...(codes.has("unknown-name") ? (await unknownIn(uri, modules)).map((p) => ({ ...p, code: "unknown-name" })) : []),
+      ...([...codes].some((c) => c !== "unused" && c !== "unknown-name") ? await undefinedNames(modules, builtins()) : []),
+    ];
+    const out: Array<{ fix: Fix; diagnostic: Diagnostic }> = [];
+    for (const diagnostic of found) {
+      const same = problems.filter((p) => p.code === diagnostic.code).map((p) => ({ p, at: range(text, p.start, p.end).start }));
+      const { line, character } = diagnostic.range.start;
+      // The engine's own error may be placed on the whole instruction.
+      const exact = same.filter(({ at }) => at.line === line && at.character === character);
+      for (const { p } of exact.length ? exact : same.filter(({ at }) => at.line === line)) {
+        let users = modules;
+        if (p.declaration?.owner?.name) users = [...modules, ...(await Promise.all((await includingModules(uri, read)).map((get) => get()))).flat()];
+        for (const fix of xslFixes(here, p, users)) out.push({ fix, diagnostic });
+      }
+    }
+    return out;
+  }
+
   async function codeDiagnostics(kind: Kind, uri: string, text: string, read: ReturnType<typeof makeReader>): Promise<Diagnostic[]> {
     const known = kind === "xpath" ? {} : await prefetchModules(kind, uri, text, read);
     const answer = await check(kind, uri, text, read, known);
@@ -181,10 +222,7 @@ export function serve(connection: Connection, platform: Platform): void {
     if (kind !== "xslt") return problems;
     // Names the engine's check says nothing of (xsl-lint.ts).
     const modules = await load(uri, text, read, xslModule);
-    const found = await undefinedNames(modules, builtins(), async () => {
-      const all = await includersOf(uri, await stylesheets(), read);
-      return all.map((u) => async () => load(u, (await read(u)) ?? "", read, xslModule));
-    });
+    const found = await undefinedNames(modules, builtins(), () => includingModules(uri, read));
     for (const p of found) {
       const at = range(text, p.start, p.end);
       // The engine's own word for the same mistake is enough.
@@ -192,8 +230,7 @@ export function serve(connection: Connection, platform: Platform): void {
       problems.push({ range: at, severity: DiagnosticSeverity.Warning, code: p.code, source: "Urðr XSLT", message: p.message });
     }
     // Names in XPath that the documents' schema doesn't have.
-    const named = new Set(nameTests(modules[0]!).flatMap((t) => [t.name, ...(Array.isArray(t.parents) ? t.parents : [])].map((n) => n[0])));
-    for (const p of unknownNames(modules, await inputsOf(uri, named))) {
+    for (const p of await unknownIn(uri, modules)) {
       problems.push({ range: range(text, p.start, p.end), severity: DiagnosticSeverity.Warning, code: "unknown-name", source: "Urðr XSLT", message: p.message });
     }
     for (const p of unusedNames(modules[0]!)) {
@@ -725,34 +762,36 @@ export function serve(connection: Connection, platform: Platform): void {
     return [{ range: { start: { line: 0, character: 0 }, end: doc.positionAt(text.length) }, newText: formatted }];
   });
 
-  // Quick fixes for grammar problems (fixes.ts), from the outline at the
-  // problem's element.
+  // Quick fixes: for grammar problems (fixes.ts), from the outline at the
+  // problem's element, and for names in stylesheets (xsl-fixes.ts).
   const GRAMMARS = new Set(["Urðr RELAX NG", "Urðr XSD", "Urðr DTD"]);
   connection.onCodeAction(async (params) => {
     const doc = markup(params.textDocument.uri);
-    const problems = params.context.diagnostics.filter((d) => GRAMMARS.has(d.source ?? ""));
-    if (!doc || !problems.length) return null;
-    const index = await indexFor(doc).catch(() => undefined);
-    if (!index) return null;
+    if (!doc) return null;
     const text = doc.getText();
     const actions: CodeAction[] = [];
     const seen = new Set<string>();
-    for (const d of problems) {
+    const add = (f: Fix, d: Diagnostic) => {
+      if (seen.has(f.title)) return;
+      seen.add(f.title);
+      actions.push({
+        title: f.title,
+        kind: CodeActionKind.QuickFix,
+        diagnostics: [d],
+        isPreferred: f.preferred,
+        edit: { changes: { [doc.uri]: f.edits.map((e) => ({ range: { start: doc.positionAt(e.start), end: doc.positionAt(e.end) }, newText: e.text })) } },
+      });
+    };
+    const names = params.context.diagnostics.filter((d) => d.source === "Urðr XSLT");
+    if (names.length) for (const { fix, diagnostic } of await stylesheetFixes(doc.uri, text, names)) add(fix, diagnostic);
+    const problems = params.context.diagnostics.filter((d) => GRAMMARS.has(d.source ?? ""));
+    const index = problems.length ? await indexFor(doc).catch(() => undefined) : undefined;
+    for (const d of index ? problems : []) {
       // "…; expected p, div": the names the validator wanted there.
       const expected = /expected ([\w.:-]+(?:(?:, | or )[\w.:-]+)*)\s*$/.exec(d.message)?.[1]?.split(/, | or /) ?? [];
-      for (const f of fixesAt(text, doc.offsetAt(d.range.start), index, expected.map((q) => q.slice(q.indexOf(":") + 1)))) {
-        if (seen.has(f.title)) continue;
-        seen.add(f.title);
-        actions.push({
-          title: f.title,
-          kind: CodeActionKind.QuickFix,
-          diagnostics: [d],
-          isPreferred: f.preferred,
-          edit: { changes: { [doc.uri]: f.edits.map((e) => ({ range: { start: doc.positionAt(e.start), end: doc.positionAt(e.end) }, newText: e.text })) } },
-        });
-      }
+      for (const f of fixesAt(text, doc.offsetAt(d.range.start), index!, expected.map((q) => q.slice(q.indexOf(":") + 1)))) add(f, d);
     }
-    return actions;
+    return actions.length ? actions : null;
   });
 
   // Expand Selection grows by elements: the content, then the element,

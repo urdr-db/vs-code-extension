@@ -24,6 +24,10 @@ More help in XSLT stylesheets:
   marked, with the one likely meant. TEI and XHTML work as installed;
   the new `urdr.xslt.inputSchemas` setting names the schemas of a
   customised TEI or of other documents.
+- **Quick fixes** for these warnings: change a name to the one likely
+  meant, which the warning now names, declare a missing variable or
+  parameter, create a missing template or function, and remove variables
+  and parameters nothing uses.
 - Variables used in the `name` of `xsl:element` and `xsl:attribute`, the
   `href` of `xsl:result-document` and in `use-when` are now found by Go
   to Definition and Find All References, and suggested there. Functions

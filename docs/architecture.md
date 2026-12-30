@@ -135,6 +135,15 @@ attributes against those in the tag, the children its parent allows,
 its attributes and their values. They don't read the validator's
 message, except the names after "expected", which are listed first.
 
+Those for names in stylesheets (`extension/src/xsl-fixes.ts`) come from
+what `xsl-lint.ts` and `xpath-names.ts` find, read again when the light
+bulb asks. The check itself picks the name likely meant (`slip` in
+`fixes.ts`), as the warning says it too. A variable is declared before
+the innermost instruction around its use where XSLT allows one: not
+between `xsl:when`s or before an `xsl:sort`. All edits are to the open
+file. A parameter is removed only when no `xsl:with-param`, here or in
+the stylesheets that include the module, may name it.
+
 ## Transformations and the preview
 
 The core runs a stylesheet as Urðr's transform request does
