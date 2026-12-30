@@ -21,4 +21,9 @@ export function answerRequests(client: BaseLanguageClient): void {
     const found = await vscode.workspace.findFiles("**/*.{xsl,xslt}", "**/node_modules/**", 2000);
     return found.map((uri) => uri.toString());
   });
+  // Its XQuery files, among which are those that import a module.
+  client.onRequest("urdr/queries", async () => {
+    const found = await vscode.workspace.findFiles("**/*.{xq,xql,xqm,xqy,xquery}", "**/node_modules/**", 2000);
+    return found.map((uri) => uri.toString());
+  });
 }

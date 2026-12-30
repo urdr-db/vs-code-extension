@@ -1,5 +1,5 @@
-// What the built-in functions of XPath 3.1 and XSLT 3.0 do, in a line
-// each, and the names of their parameters. The engine's table (core.ts,
+// What the built-in functions of XPath 3.1 and XSLT 3.0 and the engine's
+// own (`ft:`, `validate:`, `file:` and others) do, in a line each, and the names of their parameters. The engine's table (core.ts,
 // `builtins`) has which functions there are and their types; where the
 // specification's catalog gives no types, they are here (`name:type`).
 import type { Builtin } from "./xquery-complete.ts";
@@ -203,6 +203,52 @@ array:size(array) The number of members.
 array:sort(array:array(*) collation:xs:string? key:function(item()*) as xs:anyAtomicType*) Sorts the members, by a key when one is given.
 array:subarray(array start length) The members from a position on, at most as many as given.
 array:tail(array) All the members but the first.
+ft:locate(node:node()? query:xs:string options:map(*)) The words of a node that match, as location elements with page, column, line and word number.
+ft:score(node:node()?) How well the node matched the last search that found it; 0 when none did.
+ft:search(nodes:node()* query:xs:string options:map(*)) The nodes that match a search, the best first. Options: limit, boost, lemma and language.
+ft:snippet(node:node()? query:xs:string options:map(*)) A piece of the node's text around the first match, each matching word in a mark element. Options: width, lemma and language.
+validate:rng(doc:node() schema:item() options:map(*)) Whether a document is valid against a RELAX NG schema.
+validate:rng-report(doc:node() schema:item() options:map(*)) A report of every problem a RELAX NG schema finds, with its path.
+validate:schematron(doc:node() schema:node() options:map(*)) Whether no rule of a Schematron schema fails.
+validate:schematron-report(doc:node() schema:node() options:map(*)) The report of a Schematron schema (SVRL).
+urdr:analyze-string(input:xs:string? pattern:xs:string flags:xs:string) As analyze-string(), but the regular expression may match an empty string.
+urdr:unparsed-entity-public-id(name:xs:string node:node()) The public identifier of an unparsed entity of the node's document.
+urdr:unparsed-entity-uri(name:xs:string node:node()) The address of an unparsed entity of the node's document.
+urdr:validate(node:node() mode:xs:string) A copy of a node, validated with the imported schemas: strict, lax, or by a type.
+xpath:evaluate(expression:xs:string options:map(*)) Runs an XPath expression given as a string. Options such as context-item, variables and namespaces.
+file:append(file:xs:string items:item()* params:item()) Writes items after what a file holds.
+file:append-binary(file:xs:string value:xs:anyAtomicType) Writes bytes after what a file holds.
+file:append-text(file:xs:string value:xs:string encoding:xs:string) Writes text after what a file holds.
+file:append-text-lines(file:xs:string values:xs:string* encoding:xs:string) Writes lines after what a file holds.
+file:base-dir() The folder the query is in.
+file:children(dir:xs:string) The full paths of what is in a folder.
+file:copy(source:xs:string target:xs:string) Copies a file or folder.
+file:create-dir(dir:xs:string) Makes a folder, and those above it that are missing.
+file:delete(path:xs:string recursive:xs:boolean) Deletes a file or an empty folder; with true(), a folder and all in it.
+file:descendants(dir:xs:string) The full paths of all that is in a folder, at any depth.
+file:dir-separator() What stands between the folders of a path.
+file:exists(path:xs:string) Whether a file or folder is there.
+file:is-absolute(path:xs:string) Whether a path is absolute.
+file:is-dir(path:xs:string) Whether a path is a folder.
+file:is-file(path:xs:string) Whether a path is a file.
+file:last-modified(path:xs:string) When a file or folder last changed.
+file:line-separator() What ends a line in a text file.
+file:list(dir:xs:string recursive:xs:boolean pattern:xs:string) The names in a folder; with true(), also those in the folders in it; with a pattern such as '*.xml', those that match.
+file:move(source:xs:string target:xs:string) Moves a file or folder.
+file:name(path:xs:string) The last part of a path.
+file:parent(path:xs:string) The folder a path is in.
+file:path-separator() What stands between the paths of a list.
+file:path-to-native(path:xs:string) The path of something that exists, with . and .. taken out.
+file:path-to-uri(path:xs:string) A path as a file: URI.
+file:read-binary(file:xs:string offset:xs:integer length:xs:integer) The bytes of a file, or a part of them.
+file:read-text(file:xs:string encoding:xs:string fallback:xs:boolean) The text of a file.
+file:read-text-lines(file:xs:string encoding:xs:string fallback:xs:boolean) The lines of a text file.
+file:resolve-path(path:xs:string base:xs:string) Makes a relative path absolute.
+file:size(path:xs:string) The size of a file in bytes.
+file:write(file:xs:string items:item()* params:item()) Writes items to a file, as serialize() does, replacing what it holds.
+file:write-binary(file:xs:string value:xs:anyAtomicType) Writes bytes to a file, replacing what it holds.
+file:write-text(file:xs:string value:xs:string encoding:xs:string) Writes text to a file, replacing what it holds.
+file:write-text-lines(file:xs:string values:xs:string* encoding:xs:string) Writes lines to a file, replacing what it holds.
 `;
 
 /** The functions XSLT adds, with every form's types. */
@@ -313,9 +359,10 @@ export const xsltFunction = (name: string): FunctionDoc | undefined => XSLT_DOCS
  * arguments, and what it does. */
 export function builtinDoc(f: Builtin): FunctionDoc {
   entries ??= read();
-  const entry = ["fn", "math", "map", "array"].includes(f.prefix) ? entries.get(f.prefix === "fn" ? f.name : `${f.prefix}:${f.name}`) : undefined;
+  const entry = entries.get(f.prefix === "fn" ? f.name : `${f.prefix}:${f.name}`);
+  const specified = ["fn", "math", "map", "array"].includes(f.prefix);
   const name = (i: number) => entry?.names[i] ?? `arg${i + 1}`;
-  const link = entry ? `https://www.w3.org/TR/xpath-functions-31/#func-${f.prefix === "fn" ? "" : `${f.prefix}-`}${f.name}` : undefined;
+  const link = entry && specified ? `https://www.w3.org/TR/xpath-functions-31/#func-${f.prefix === "fn" ? "" : `${f.prefix}-`}${f.name}` : undefined;
   if (f.variadicFrom !== null) {
     const type = f.signatures?.[0]?.parameters[0];
     const as = type ? ` as ${type}` : "";

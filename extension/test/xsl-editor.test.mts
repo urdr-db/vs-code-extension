@@ -33,14 +33,15 @@ async function one(marked: string): Promise<{ ms: Loaded[]; offset: number }> {
   return { ms: await modules({ "file:///x/a.xsl": text }, "file:///x/a.xsl"), offset };
 }
 
-test("documents every element of the schema and every built-in function", async () => {
+test("documents every element of the schema and every built-in function, the engine's own too", async () => {
   const names = (await schema())!.elements.filter((e) => e.name[0] === "http://www.w3.org/1999/XSL/Transform").map((e) => e.name[1]);
   assert.deepEqual(names.filter((n) => !XSL_ELEMENTS[n]), []);
   assert.deepEqual(Object.keys(XSL_ELEMENTS).filter((n) => !names.includes(n)), []);
   const docs = documented();
   for (const f of builtins()) {
-    if (!["fn", "math", "map", "array"].includes(f.prefix)) continue;
     const name = f.prefix === "fn" ? f.name : `${f.prefix}:${f.name}`;
+    // Most of urdr: is what the engine's XSLT runs on, not for people.
+    if (f.prefix === "urdr" && !docs.has(name)) continue;
     assert.ok(docs.has(name), name);
     if (f.variadicFrom === null) {
       assert.equal(docs.get(name), Math.max(...f.arities), name);

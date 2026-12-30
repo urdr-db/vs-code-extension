@@ -25,26 +25,30 @@ export interface Declaration {
   modes?: string[];
   /** Shown next to the name in the outline. */
   detail?: string;
-  /** XSLT: the type in `as`, the expression in `select`, and what a
-   * comment or an `xd:doc` before the declaration says. */
+  /** The type in `as`, the expression in `select` or that a query binds,
+   * and what a comment or an `xd:doc` before the declaration says. */
   type?: string;
   value?: string;
   doc?: string;
-  /** The parameters of an XSLT template or function, in order. */
+  /** The parameters of a template or function, in order. */
   params?: Parameter[];
+  /** XQuery: the clause that binds the variable. */
+  binding?: "for" | "let" | "at" | "score" | "count" | "group by" | "window" | "start" | "end" | "some" | "every" | "copy" | "case" | "external";
   /** For an XSLT parameter: the template it belongs to. */
   owner?: { name?: string; match: boolean; tunnel: boolean };
   /** Not written in the text: `$value` in an `xsl:accumulator-rule`. */
   implicit?: boolean;
 }
 
-/** A parameter of an XSLT template or function. */
+/** A parameter of a template or function. */
 export interface Parameter {
   name: string;
   label: string;
   type?: string;
   required: boolean;
   tunnel: boolean;
+  /** What xqDoc's `@param` says of it. */
+  doc?: string;
 }
 
 /** A use of a name. */
@@ -68,7 +72,7 @@ export interface Module {
   references: Reference[];
   /** The modules it includes or imports, as written (relative URIs). */
   imports: string[];
-  /** XSLT: calls of functions without a prefix, which are built in. */
+  /** Calls of functions without a prefix, which are built in. */
   builtinCalls?: Reference[];
   /** XSLT: the `{…}` in text under expand-text="yes": the expressions,
    * without the braces. */

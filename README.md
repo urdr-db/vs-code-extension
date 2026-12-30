@@ -281,6 +281,18 @@ are suggested. **Go to Definition**, **Find All References** and the
 **Outline** work as in XSLT, also in the library modules a module
 imports.
 
+Point at a function or variable to see what it is: its arguments and
+their types, what it does, and where it is declared. A comment
+`(:~ … :)` before your own function shows there too, with its `@param`
+and `@return` lines. While you type a call, a box shows its arguments,
+the one you are at in bold.
+
+**Rename Symbol** (`F2`) renames a variable or function wherever it is
+used, also in the workspace's queries that import the module. A function
+is renamed for its number of arguments; one of the same name that takes
+another number keeps it. A rename that would change what the query does
+is refused, with the reason.
+
 ## Evaluate XPath
 
 **Evaluate XPath…** runs an XPath 3.1 expression on the open document,
