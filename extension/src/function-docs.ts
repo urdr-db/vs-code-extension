@@ -21,7 +21,7 @@ ceiling(arg) Rounds up to a whole number.
 codepoint-equal(comparand1 comparand2) Whether two strings are the same, character by character.
 codepoints-to-string(arg) Makes a string from Unicode code points.
 collation-key(key:xs:string collation:xs:string) A value that compares as the string does under a collation.
-collection(arg) The items of a collection.
+collection(arg) The XML files in a folder, as in collection('letters?select=*.xml;recurse=yes').
 compare(comparand1 comparand2 collation) Compares two strings: -1, 0 or 1.
 concat(arg1 arg2 ...) Joins its arguments into one string.
 contains(arg1 arg2 collation) Whether the first string contains the second.
@@ -155,7 +155,7 @@ unparsed-text(href encoding) The text of a file.
 unparsed-text-available(href encoding) Whether unparsed-text() can read a file.
 unparsed-text-lines(href encoding) The lines of a text file.
 upper-case(arg) The string in upper case.
-uri-collection(arg) The addresses in a collection.
+uri-collection(arg) The addresses of the files in a folder, as in uri-collection('letters?select=*.json').
 xml-to-json(input:node()? options:map(*)) Turns the XML form of JSON into JSON text.
 year-from-date(arg) The year of a date.
 year-from-dateTime(arg) The year of a date and time.

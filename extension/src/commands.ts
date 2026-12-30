@@ -330,6 +330,8 @@ class Preview {
   private readonly watched: Set<string>;
   private readonly disposables: vscode.Disposable[] = [];
   private readonly roots: vscode.Uri[];
+  /** The folders watched, each with whether the folders in it are too. */
+  private readonly folders = new Map<string, boolean>();
   /** Scripts allowed or blocked for this preview by the user; undefined
    * follows the setting. */
   private scripts: boolean | undefined;
@@ -352,7 +354,10 @@ class Preview {
     // The folders of the stylesheet and the document: what they include
     // or read is most often beside them.
     const folders = [...new Set([choice.stylesheet, ...(choice.source ? [choice.source] : [])].map((u) => vscode.Uri.joinPath(u, "..").toString()))];
-    const beside = (uri: vscode.Uri) => folders.includes(vscode.Uri.joinPath(uri, "..").toString());
+    const beside = (uri: vscode.Uri) => {
+      const folder = vscode.Uri.joinPath(uri, "..").toString();
+      return [...this.folders].some(([f, tree]) => folder === f || (tree && folder.startsWith(`${f}/`)));
+    };
     this.disposables.push(
       vscode.workspace.onDidChangeTextDocument((e) => {
         if (e.contentChanges.length && (this.watched.has(e.document.uri.toString()) || beside(e.document.uri))) this.schedule(300);
@@ -360,21 +365,27 @@ class Preview {
       // Included modules and documents read with doc() change on save.
       vscode.workspace.onDidSaveTextDocument(() => this.schedule(0)),
     );
-    // Changes made outside VS Code, such as by another editor or git.
-    for (const folder of folders) {
-      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.parse(folder), "*"));
-      const changed = (uri: vscode.Uri) => {
-        // An open document's own edits are seen above.
-        if (!vscode.workspace.textDocuments.some((d) => d.uri.toString() === uri.toString() && d.isDirty)) this.schedule(300);
-      };
-      this.disposables.push(watcher, watcher.onDidChange(changed), watcher.onDidCreate(changed), watcher.onDidDelete(changed));
-    }
+    for (const folder of folders) this.watch(vscode.Uri.parse(folder), false);
     this.panel.onDidDispose(() => {
       clearTimeout(this.timer);
       for (const d of this.disposables) d.dispose();
     });
     this.panel.webview.html = `<!DOCTYPE html><html><body style="font-family:sans-serif;opacity:.6;padding:1em">Transforming with ${choice.label.replace(/</g, "&lt;")}…</body></html>`;
     this.schedule(0);
+  }
+
+  /** Runs again when files in `folder` change outside VS Code, such as by
+   * another editor or git; with `tree`, also those in its folders. */
+  private watch(folder: vscode.Uri, tree: boolean): void {
+    const key = folder.toString();
+    if (this.folders.get(key) || (this.folders.has(key) && !tree)) return;
+    this.folders.set(key, tree);
+    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, tree ? "**/*" : "*"));
+    const changed = (uri: vscode.Uri) => {
+      // An open document's own edits are seen above.
+      if (!vscode.workspace.textDocuments.some((d) => d.uri.toString() === uri.toString() && d.isDirty)) this.schedule(300);
+    };
+    this.disposables.push(watcher, watcher.onDidChange(changed), watcher.onDidCreate(changed), watcher.onDidDelete(changed));
   }
 
   /** Whether scripts run in this preview. */
@@ -404,6 +415,8 @@ class Preview {
     } catch (e) {
       answer = { results: [], messages: [], needed: [], problems: [{ code: "", message: e instanceof Error ? e.message : String(e), start: null, end: null, line: 0, column: 0, uri: null }] };
     }
+    // The folders it read with collection().
+    for (const f of answer.folders ?? []) this.watch(vscode.Uri.parse(f.uri.replace(/\/$/, "")), f.tree);
     // A newer run has started meanwhile: its answer wins.
     if (generation !== this.generation) return;
     this.messages(answer);

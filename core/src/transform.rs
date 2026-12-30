@@ -7,6 +7,14 @@
 //! it includes or imports, documents `fn:doc` reads, texts
 //! `fn:unparsed-text` reads). The caller reads those and runs it again.
 //!
+//! A folder that `fn:collection` or `fn:uri-collection` names is needed
+//! as `urdr-folder:files:<the folder's URI>`, or `urdr-folder:tree:…` with
+//! the folders in it (`recurse=yes`). The caller gives it, among `files`,
+//! as JSON: `{"files": [["a b.xml", "file:///d/a%20b.xml"], ...]}`, each
+//! file's name and URI in the order of their paths, or
+//! `{"error": "why it can't be listed"}`. What a collection URI may say is
+//! the engine's rule (`urdr_xq_exec::FolderCollection`).
+//!
 //! Request, as JSON:
 //!
 //! ```json
@@ -44,7 +52,7 @@ use serde_json::{Value, json};
 use urdr_xdm::{Item, NodeHandle, Sequence};
 use urdr_xml_parse::ParseOptions;
 use urdr_xml_serialize::{Method, Params};
-use urdr_xq_exec::{AvailableDocuments, DynamicError, Span};
+use urdr_xq_exec::{AvailableDocuments, DynamicError, FolderCollection, Span};
 use urdr_xslt::{
     CompileOptions, Entry, Messages, Note, SpaceRules, StylesheetCache, TransformOptions, XsltError,
 };
@@ -213,6 +221,62 @@ impl Documents {
             Span::default(),
         )
     }
+
+    /// The URIs of the files in the folder collection `uri`, in the order
+    /// of their paths, from the listing the caller gave.
+    fn folder(&self, uri: Option<&str>) -> Result<Vec<String>, DynamicError> {
+        let error = |code, message: String| Err(DynamicError::w3c(code, message, Span::default()));
+        let Some(uri) = uri else {
+            return error(
+                "FODC0002",
+                "there is no default collection: name a folder, as in \
+                 collection('letters?select=*.xml')"
+                    .to_owned(),
+            );
+        };
+        let (location, parameters) = uri.split_at(uri.find(['?', '#']).unwrap_or(uri.len()));
+        let scheme = location.split(':').next().unwrap_or_default();
+        if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") {
+            return error(
+                "FODC0002",
+                format!("{uri} is on the web, and only a folder of files can be a collection"),
+            );
+        }
+        // The engine's rules for the parameters. They are for `file:`
+        // URIs; in VS Code for the Web a workspace has another scheme.
+        const ANY: &str = "file:///folder";
+        let collection = match FolderCollection::parse(&format!("{ANY}{parameters}")) {
+            Some(Ok(c)) => c,
+            Some(Err(mut e)) => {
+                e.message = e.message.replace(ANY, location);
+                return Err(e);
+            }
+            None => return error("FODC0004", format!("{uri} does not name a folder")),
+        };
+        let what = if collection.recurse { "tree" } else { "files" };
+        let key = format!("urdr-folder:{what}:{location}");
+        let listing = self
+            .files
+            .get(&key)
+            .ok_or_else(|| self.missing(&key, "FODC0002"))?;
+        let listing: Value = serde_json::from_str(listing).unwrap_or_default();
+        let Some(files) = listing.get("files").and_then(Value::as_array) else {
+            let why = listing.get("error").and_then(Value::as_str);
+            return error(
+                "FODC0002",
+                format!(
+                    "cannot read the collection {uri}: {}",
+                    why.unwrap_or("the folder cannot be listed")
+                ),
+            );
+        };
+        Ok(files
+            .iter()
+            .filter_map(|f| Some((f.get(0)?.as_str()?, f.get(1)?.as_str()?)))
+            .filter(|(name, _)| collection.selects(name))
+            .map(|(_, uri)| uri.to_owned())
+            .collect())
+    }
 }
 
 impl AvailableDocuments for Documents {
@@ -246,18 +310,20 @@ impl AvailableDocuments for Documents {
     }
 
     fn collection(&self, uri: Option<&str>) -> Result<Vec<NodeHandle>, DynamicError> {
-        Err(DynamicError::w3c(
-            "FODC0002",
-            format!(
-                "collections are not available in the editor ({})",
-                uri.unwrap_or("the default collection")
-            ),
-            Span::default(),
-        ))
+        let uris = self.folder(uri)?;
+        // All that are still to be read are asked for at once.
+        let mut missing = None;
+        for uri in uris.iter().filter(|u| !self.files.contains_key(*u)) {
+            missing = Some(self.missing(uri, "FODC0002"));
+        }
+        match missing {
+            Some(e) => Err(e),
+            None => uris.iter().map(|u| self.doc(u)).collect(),
+        }
     }
 
     fn uri_collection(&self, uri: Option<&str>) -> Result<Vec<String>, DynamicError> {
-        self.collection(uri).map(|_| Vec::new())
+        self.folder(uri)
     }
 
     fn unparsed_text(&self, uri: &str, _encoding: Option<&str>) -> Result<String, DynamicError> {

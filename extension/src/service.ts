@@ -47,6 +47,8 @@ import { contextAt } from "./context.ts";
 import { documentOutline } from "./document-outline.ts";
 import { locate } from "./locate.ts";
 import { byteToIndex, indexToPosition, lineColumnToIndex, wordEnd } from "./positions.ts";
+import type { Reader } from "./converse.ts";
+import { folderOf, folderReader, type FolderRead } from "./folders.ts";
 import { explain, makeReader, type Settings } from "./reader.ts";
 import { Transformer, type TransformParams } from "./transforms.ts";
 import { ODD_RNG, OddCompiler, oddReader, rewriteOddModels } from "./odd.ts";
@@ -846,9 +848,22 @@ export function serve(connection: Connection, platform: Platform): void {
   // XSLT transformations, for the "Transform with XSLT" command and the
   // preview.
   const transformer = new Transformer(platform.spawn);
+  /** `read`, with the folders `collection()` may list: those of the
+   * workspace and of `files`. */
+  const withFolders = (read: Reader, files: Array<string | null | undefined>, seen?: FolderRead[]) =>
+    folderReader(
+      read,
+      platform,
+      async () => {
+        const now = await connection.workspace.getWorkspaceFolders().catch(() => null);
+        return [...(now ? now.map((f) => f.uri) : folders), ...files.flatMap((f) => (f && folderOf(f)) || [])];
+      },
+      seen,
+    );
   connection.onRequest("urdr/transform", async (params: TransformParams) => {
-    const answer = await transformer.transform(params, reader(), settings.transformTimeout * 1000);
-    return { ...answer, problems: answer.problems.map((p) => ({ ...p, message: explain(p.message) })) };
+    const read: FolderRead[] = [];
+    const answer = await transformer.transform(params, withFolders(reader(), [params.stylesheet, params.source], read), settings.transformTimeout * 1000);
+    return { ...answer, folders: read, problems: answer.problems.map((p) => ({ ...p, message: explain(p.message) })) };
   });
   connection.onShutdown(() => transformer.stop());
 
@@ -858,8 +873,8 @@ export function serve(connection: Connection, platform: Platform): void {
     const doc = documents.get(params.uri);
     if (!doc) return { count: 0, items: [], error: "The document is not open." };
     const stylesheet = `urdr-xpath:${Date.now()}.xsl`;
-    const text = xpathStylesheet(params.expression, doc.getText());
-    const read = reader();
+    const text = xpathStylesheet(params.expression, doc.getText(), params.uri);
+    const read = withFolders(reader(), [params.uri]);
     const answer = await transformer.transform(
       { stylesheet, source: params.uri },
       async (uri) => (uri === stylesheet ? text : read(uri)),

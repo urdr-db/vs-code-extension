@@ -45,8 +45,9 @@ export function rootNamespaces(text: string): { default: string; prefixes: Map<s
 /** The stylesheet that evaluates `expression` on a document whose text is
  * `text`. Unprefixed names in the expression are in the root element's
  * default namespace, as in Oxygen; the root's prefixes are bound, and
- * `tei:` too in a TEI document. */
-export function xpathStylesheet(expression: string, text: string): string {
+ * `tei:` too in a TEI document. Relative addresses in it, as in
+ * `doc("b.xml")`, are relative to `base`, the document's own. */
+export function xpathStylesheet(expression: string, text: string, base?: string): string {
   const ns = rootNamespaces(text);
   const bindings = new Map(ns.prefixes);
   if (ns.default === TEI && ![...bindings.values()].includes(TEI) && !bindings.has("tei")) bindings.set("tei", TEI);
@@ -69,7 +70,7 @@ export function xpathStylesheet(expression: string, text: string): string {
     } else if ($i instance of map(*) or $i instance of array(*)) then map { 'text': serialize($i, map { 'method': 'json' }) }
     else if ($i instance of function(*)) then map { 'text': '(a function)' }
     else map { 'text': string($i) }`;
-  return `<xsl:stylesheet xmlns:xsl="${XSL}"${declarations} version="3.0" xpath-default-namespace="${escapeAttribute(ns.default)}" exclude-result-prefixes="#all">
+  return `<xsl:stylesheet xmlns:xsl="${XSL}"${declarations} version="3.0" xpath-default-namespace="${escapeAttribute(ns.default)}" exclude-result-prefixes="#all"${base === undefined ? "" : ` xml:base="${escapeAttribute(base)}"`}>
   <xsl:output method="json"/>
   <xsl:template match="/">
     <xsl:variable name="all" select="${escapeAttribute(expression)}"/>

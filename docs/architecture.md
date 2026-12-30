@@ -167,6 +167,20 @@ its workers a smaller stack, but the TEI stylesheets still fit: an ODD
 compiles in Chromium. If the stack runs out anyway, the worker is
 replaced and the error says so.
 
+A folder that `collection()` or `uri-collection()` names is asked for in
+the same way, as `urdr-folder:files:<its URI>` or, with `recurse=yes`,
+`urdr-folder:tree:<its URI>`. The server (`extension/src/folders.ts`)
+answers with the names and addresses of its files as JSON, from the disk
+or, on the web, from VS Code's file system. The core reads the parameters
+with the engine's own `FolderCollection` and picks the files, so a
+stylesheet finds the same files as in the database. A folder is listed
+only when it lies, links resolved, in the workspace or in the folder of
+the stylesheet or the document: `doc()` needs a file's name, but a
+listing would give a stylesheet from elsewhere the names of all files,
+and an HTML result may load pictures from the web, whose addresses can
+carry what was read. The answer names the folders read, which the preview
+then watches.
+
 The extension side (`extension/src/commands.ts`) picks the stylesheet,
 asks the server with the `urdr/transform` request, and writes the results
 or shows them. The preview is a webview with scripts off, allowed to load

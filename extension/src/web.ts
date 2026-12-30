@@ -4,6 +4,7 @@
 // local folder), and fetches the extension's own files itself.
 import type { Connection } from "vscode-languageserver/node";
 import { load } from "./core.ts";
+import type { FolderEntry } from "./folders.ts";
 import type { Platform, Store } from "./platform.ts";
 
 async function fetchText(uri: string): Promise<string | undefined> {
@@ -38,6 +39,10 @@ export function webPlatform(connection: Connection): Platform {
       script = URL.createObjectURL(new Blob([code ?? ""], { type: "text/javascript" }));
     },
     readFile: async (uri) => (own(uri) ? fetchText(uri) : ((await connection.sendRequest<string | null>("urdr/readFile", uri)) ?? undefined)),
+    listFolder: async (uri) => (await connection.sendRequest<FolderEntry[] | null>("urdr/listFolder", uri)) ?? undefined,
+    // The workspace is wherever VS Code reads it from: there are no links
+    // to resolve.
+    realFolder: async (uri) => new URL(uri).href.replace(/\/*$/, "/"),
     own,
     store,
     spawn: (on) => {
