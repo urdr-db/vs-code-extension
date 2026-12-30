@@ -29,7 +29,7 @@ import { undefinedNames, unusedNames, type LintProblem } from "./xsl-lint.ts";
 import { xslFixes } from "./xsl-fixes.ts";
 import { RenameError, renameEdits, renameRange } from "./xsl-rename.ts";
 import { nameTests, readNamespaces, unknownNames, type Inputs } from "./xpath-names.ts";
-import { includersOf } from "./includers.ts";
+import { includersOf, problemsInUse } from "./includers.ts";
 import { encodeTokens, textTemplateTokens, TOKEN_TYPES } from "./xpath-tokens.ts";
 import { prefetchModules } from "./prefetch.ts";
 import { readDocs, type Docs } from "./docs.ts";
@@ -201,6 +201,12 @@ export function serve(connection: Connection, platform: Platform): void {
   async function codeDiagnostics(kind: Kind, uri: string, text: string, read: ReturnType<typeof makeReader>): Promise<Diagnostic[]> {
     const known = kind === "xpath" ? {} : await prefetchModules(kind, uri, text, read);
     const answer = await check(kind, uri, text, read, known);
+    const modules = kind === "xslt" ? await load(uri, text, read, xslModule) : [];
+    if (kind === "xslt") {
+      const including = async () =>
+        (await includersOf(uri, await stylesheets(), read)).map((u) => async () => (await check("xslt", u, (await read(u)) ?? "", read)).problems);
+      answer.problems = await problemsInUse(uri, new Set(modules.map((m) => m.uri)), answer.problems, including);
+    }
     const problems: Diagnostic[] = answer.problems.map((p) => {
       let start = 0;
       let end = 1;
@@ -223,7 +229,6 @@ export function serve(connection: Connection, platform: Platform): void {
     });
     if (kind !== "xslt") return problems;
     // Names the engine's check says nothing of (xsl-lint.ts).
-    const modules = await load(uri, text, read, xslModule);
     const found = await undefinedNames(modules, builtins(), () => includingModules(uri, read));
     for (const p of found) {
       const at = range(text, p.start, p.end);

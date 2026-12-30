@@ -5,9 +5,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { load, type Loaded } from "../src/code-nav.ts";
-import { builtins, outline } from "../src/core.ts";
+import { builtins, check, outline } from "../src/core.ts";
 import { builtinDoc, documented, xsltFunction } from "../src/function-docs.ts";
-import { includersOf } from "../src/includers.ts";
+import { includersOf, problemsInUse } from "../src/includers.ts";
 import { loadFrom } from "../src/node.ts";
 import { suggestXslt, XSLT_FUNCTIONS } from "../src/xsl-complete.ts";
 import { XSL_ELEMENTS } from "../src/xsl-docs.ts";
@@ -223,6 +223,36 @@ test("a module's names may come from the stylesheet that includes it", async () 
   const names = async (includers: Array<() => Promise<Loaded[]>>) => (await undefinedNames(part, builtins(), async () => includers)).map((p) => part[0]!.text.slice(p.start, p.end));
   assert.deepEqual(await names([]), ["from-main", "nowhere"]);
   assert.deepEqual(await names([() => modules(files, "file:///x/main.xsl")]), ["nowhere"]);
+});
+
+test("the engine's errors too are those of the module in use", async () => {
+  const problems = async (part: string, ...mains: string[]) => {
+    const files: Files = { "file:///x/part.xsl": sheet(part) };
+    mains.forEach((m, i) => (files[`file:///x/main${i}.xsl`] = sheet(`<xsl:include href="part.xsl"/>${m}`)));
+    const read = async (u: string) => files[u];
+    const checked = (u: string) => check("xslt", u, files[u]!, read).then((a) => a.problems);
+    const uri = "file:///x/part.xsl";
+    const including = async () => (await includersOf(uri, Object.keys(files), read)).map((u) => () => checked(u));
+    return (await problemsInUse(uri, new Set([uri]), await checked(uri), including)).map((p) => `${p.uri ?? ""}${p.code} ${p.message}`);
+  };
+  for (const [use, declaration, error] of [
+    [`<xsl:template match="p"><xsl:call-template name="t"/></xsl:template>`, `<xsl:template name="t"/>`, "XTSE0650 no template is named t"],
+    [`<xsl:template match="p"><a xsl:use-attribute-sets="s"/></xsl:template>`, `<xsl:attribute-set name="s"/>`, "XTSE0710 attribute set s is not declared"],
+    [`<xsl:output use-character-maps="c"/>`, `<xsl:character-map name="c"/>`, "XTSE1590 character map c is not declared"],
+  ] as const) {
+    assert.deepEqual(await problems(use), [error]);
+    assert.deepEqual(await problems(use, declaration), []);
+    // One of the stylesheets that include it is enough.
+    assert.deepEqual(await problems(use, "", declaration), []);
+    // None declares it.
+    assert.deepEqual(await problems(use, "", ""), [error]);
+    // An error of the including stylesheet is not shown here.
+    assert.deepEqual(await problems(use, `${declaration}<xsl:template match="q"><xsl:bogus/></xsl:template>`), []);
+    // What the missing name hid is found.
+    const [later, ...rest] = await problems(`${use}<xsl:template match="q"><xsl:call-template name="none"/></xsl:template>`, declaration);
+    assert.match(later!, /^XTSE0650 no template is named none/);
+    assert.deepEqual(rest, []);
+  }
 });
 
 test("greys out local variables and parameters nothing uses", async () => {
